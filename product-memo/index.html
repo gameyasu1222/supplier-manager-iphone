@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>商品メモ</title>
@@ -11,9 +11,9 @@
 <style>
 :root{color-scheme:light;--ink:#202124;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb;--accent-dark:#1d4ed8;--soft:#f3f4f6;--danger:#b91c1c}
 *{box-sizing:border-box}
-html,body{width:100%;max-width:100%;overflow-x:clip}
+html,body{width:100%;max-width:100%;overflow-x:clip;touch-action:pan-y}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",sans-serif;color:var(--ink);background:#fff}
-main{width:100%;max-width:760px;min-width:0;margin:0 auto;padding:18px 14px 36px;overflow:hidden}
+main{width:100%;max-width:760px;min-width:0;margin:0 auto;padding:18px 14px 36px;overflow:hidden;touch-action:pan-y}
 h1{font-size:26px;margin:2px 0 16px}
 button,input,select{font:inherit}
 button{border:0;border-radius:12px;padding:13px 14px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
@@ -34,9 +34,10 @@ input,select{width:100%;min-width:0;max-width:100%;margin-top:5px;padding:11px;b
 .toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;margin:18px 0 10px}
 .count{color:var(--muted);font-size:14px;padding-bottom:11px;white-space:nowrap}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%;max-width:100%}
+.month-heading{grid-column:1/-1;margin:18px 0 7px;font-size:20px;line-height:1.25}
+.month-heading:first-child{margin-top:2px}
 .tile{position:relative;display:block;width:100%;min-width:0;max-width:100%;aspect-ratio:1;padding:0;border-radius:4px;overflow:hidden;background:var(--soft);color:var(--ink);text-align:left}
 .tile img{width:100%;height:100%;display:block;object-fit:cover}
-.date-badge{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.62);color:#fff;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:600}
 .badge{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.62);color:#fff;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:600}
 .text-tile{height:100%;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:5px;background:#eef4ff}
 .text-tile .category{color:var(--accent-dark);font-size:13px;font-weight:700;overflow-wrap:anywhere}
@@ -315,8 +316,8 @@ function updateHistoryAndFilter(){
 function priceText(price){return price===""?"":`${Number(price).toLocaleString("ja-JP")}円`}
 function yearMonth(value){
  const date=new Date(value);
- if(Number.isNaN(date.getTime()))return"";
- return`${date.getFullYear()}/${String(date.getMonth()+1).padStart(2,"0")}`;
+ if(Number.isNaN(date.getTime()))return"年月不明";
+ return`${date.getFullYear()}年${date.getMonth()+1}月`;
 }
 function render(){
  sortEntries();
@@ -324,15 +325,18 @@ function render(){
  const filter=$("filterCategory").value;
  visible=entries.filter(entry=>filter==="__all"||(filter==="__none"?!entry.category:entry.category===filter));
  $("count").textContent=`${visible.length}件`;
+ let previousMonth="";
  $("grid").innerHTML=visible.length?visible.map(entry=>{
+  const month=yearMonth(entry.createdAt);
+  const heading=month===previousMonth?"":`<h2 class="month-heading">${esc(month)}</h2>`;
+  previousMonth=month;
   if(entry.type==="photo"){
-   return`<button type="button" class="tile" data-id="${esc(entry.id)}" aria-label="写真を開く">
+   return`${heading}<button type="button" class="tile" data-id="${esc(entry.id)}" aria-label="写真を開く">
     <img src="${entry.photo}" alt="">
-    <span class="date-badge">${esc(yearMonth(entry.createdAt))}</span>
     <span class="badge">${esc(entry.category||"未分類")}</span>
    </button>`;
   }
-  return`<button type="button" class="tile" data-id="${esc(entry.id)}" aria-label="テキストを開く">
+  return`${heading}<button type="button" class="tile" data-id="${esc(entry.id)}" aria-label="テキストを開く">
    <span class="text-tile">
     <span class="category">${esc(entry.category||"カテゴリなし")}</span>
     <span class="character">${esc(entry.character||"キャラクターなし")}</span>
@@ -343,6 +347,16 @@ function render(){
  document.querySelectorAll(".tile[data-id]").forEach(tile=>tile.addEventListener("click",()=>openDetail(tile.dataset.id)));
 }
 function currentEntry(){return visible[currentIndex]||null}
+function fitMainViewport(){
+ const main=document.querySelector("main"),viewport=window.visualViewport;
+ if(!main||!viewport||viewport.width>=760){
+  if(main){main.style.width="";main.style.marginLeft="";main.style.transform=""}
+  return;
+ }
+ main.style.width=`${viewport.width}px`;
+ main.style.marginLeft="0";
+ main.style.transform=`translateX(${viewport.offsetLeft}px)`;
+}
 function fitDetailViewport(){
  const detail=$("detail");
  if(detail.hidden)return;
@@ -872,12 +886,13 @@ document.addEventListener("keydown",event=>{
  if(event.key==="ArrowLeft")move(-1);
  if(event.key==="ArrowRight")move(1);
 });
-window.addEventListener("resize",fitDetailViewport);
-window.addEventListener("orientationchange",()=>setTimeout(fitDetailViewport,100));
+window.addEventListener("resize",()=>{fitMainViewport();fitDetailViewport()});
+window.addEventListener("orientationchange",()=>setTimeout(()=>{fitMainViewport();fitDetailViewport()},100));
 if(window.visualViewport){
- window.visualViewport.addEventListener("resize",fitDetailViewport);
- window.visualViewport.addEventListener("scroll",fitDetailViewport);
+ window.visualViewport.addEventListener("resize",()=>{fitMainViewport();fitDetailViewport()});
+ window.visualViewport.addEventListener("scroll",()=>{fitMainViewport();fitDetailViewport()});
 }
+fitMainViewport();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 load();
