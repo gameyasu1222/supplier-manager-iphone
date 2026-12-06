@@ -63,6 +63,15 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 .detail-fields.photo-only{grid-template-columns:1fr}
 .detail-actions{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:10px}
 #detailStatus{min-height:19px;margin-top:7px;color:#d1d5db;font-size:13px}
+.photo-tools,.crop-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+.photo-tools[hidden],.crop-actions[hidden]{display:none}
+.stage.cropping{touch-action:none}
+.crop-wrap{position:relative;line-height:0;max-width:100%;max-height:100%}
+.crop-wrap img{max-width:100%;max-height:100%}
+.crop-box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.58);cursor:move;touch-action:none}
+.crop-handle{position:absolute;width:28px;height:28px;margin:-14px;border:3px solid #fff;border-radius:50%;background:var(--accent);touch-action:none}
+.crop-handle.nw{left:0;top:0;cursor:nwse-resize}.crop-handle.ne{right:0;top:0;cursor:nesw-resize}
+.crop-handle.sw{left:0;bottom:0;cursor:nesw-resize}.crop-handle.se{right:0;bottom:0;cursor:nwse-resize}
 @media(max-width:520px){.form-grid{grid-template-columns:1fr}.detail-fields{grid-template-columns:1fr 1fr}.detail-fields label:first-child{grid-column:1/-1}.detail-fields.photo-only label:first-child{grid-column:auto}.text-tile{padding:9px}.text-tile .character{font-size:15px}}
 </style>
 </head>
@@ -129,12 +138,20 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 <button type="button" class="nav next" id="nextBtn" aria-label="次へ">›</button>
 </div>
 <div class="detail-editor">
+<div class="photo-tools" id="photoTools" hidden>
+<button type="button" id="rotateBtn" class="secondary">右に90度回転</button>
+<button type="button" id="cropBtn" class="secondary">トリミング</button>
+</div>
+<div class="crop-actions" id="cropActions" hidden>
+<button type="button" id="saveCropBtn">トリミングを保存</button>
+<button type="button" id="cancelCropBtn" class="secondary">キャンセル</button>
+</div>
 <div class="detail-fields" id="detailFields">
 <label>カテゴリ<input id="detailCategory" list="categories" autocomplete="off"></label>
 <label id="detailCharacterWrap">キャラクター<input id="detailCharacter" list="characters" autocomplete="off"></label>
 <label id="detailPriceWrap">値段（円）<input id="detailPrice" type="number" min="0" step="1" inputmode="numeric"></label>
 </div>
-<div class="detail-actions">
+<div class="detail-actions" id="detailActions">
 <button type="button" id="saveDetail">保存</button>
 <button type="button" id="deleteDetail" class="danger">削除</button>
 </div>
@@ -150,7 +167,7 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 const $=id=>document.getElementById(id);
 const DB_NAME="product-memo-iphone",STORE="memos";
 const PRESET_CATEGORIES=["アクスタ","アクキー","缶バッジ","ステッカー","ハンドタオル","タオル","のれん","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
-let entries=[],visible=[],currentIndex=-1,touchStart=null;
+let entries=[],visible=[],currentIndex=-1,touchStart=null,cropping=false,cropDrag=null;
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -322,6 +339,12 @@ function renderDetail(){
  $("detailCharacterWrap").hidden=isPhoto;
  $("detailPriceWrap").hidden=isPhoto;
  $("detailFields").classList.toggle("photo-only",isPhoto);
+ cropping=false;cropDrag=null;
+ $("stage").classList.remove("cropping");
+ $("photoTools").hidden=!isPhoto;
+ $("cropActions").hidden=true;
+ $("detailFields").hidden=false;
+ $("detailActions").hidden=false;
  $("prevBtn").disabled=currentIndex<=0;
  $("nextBtn").disabled=currentIndex>=visible.length-1;
  $("detailStatus").textContent="";
@@ -331,6 +354,140 @@ function move(delta){
  if(next<0||next>=visible.length)return;
  currentIndex=next;
  renderDetail();
+}
+function loadImage(src){
+ return new Promise((resolve,reject)=>{
+  const img=new Image();
+  img.onload=()=>resolve(img);
+  img.onerror=reject;
+  img.src=src;
+ });
+}
+async function refreshDetailAfterPhotoChange(entry,message,categoryValue){
+ const id=entry.id;
+ render();
+ const nextIndex=visible.findIndex(item=>item.id===id);
+ if(nextIndex<0){closeDetail();setStatus(message);return}
+ currentIndex=nextIndex;
+ renderDetail();
+ $("detailCategory").value=categoryValue;
+ $("detailStatus").textContent=message;
+}
+async function rotatePhoto(){
+ const entry=currentEntry();
+ if(!entry||entry.type!=="photo"||cropping)return;
+ const categoryValue=$("detailCategory").value;
+ $("rotateBtn").disabled=true;
+ $("detailStatus").textContent="回転しています。";
+ try{
+  const image=await loadImage(entry.photo);
+  const canvas=document.createElement("canvas");
+  canvas.width=image.naturalHeight;
+  canvas.height=image.naturalWidth;
+  const context=canvas.getContext("2d");
+  context.translate(canvas.width/2,canvas.height/2);
+  context.rotate(Math.PI/2);
+  context.drawImage(image,-image.naturalWidth/2,-image.naturalHeight/2);
+  entry.photo=canvas.toDataURL("image/jpeg",.9);
+  entry.updatedAt=new Date().toISOString();
+  await dbPut(entry);
+  await refreshDetailAfterPhotoChange(entry,"回転して保存しました。",categoryValue);
+ }catch(error){
+  $("detailStatus").textContent="回転できませんでした。";
+ }finally{$("rotateBtn").disabled=false}
+}
+function setCropBox(x,y,width,height){
+ const wrap=$("cropWrap"),box=$("cropBox");
+ if(!wrap||!box)return;
+ const maxWidth=wrap.clientWidth,maxHeight=wrap.clientHeight,min=42;
+ width=Math.max(min,Math.min(width,maxWidth));
+ height=Math.max(min,Math.min(height,maxHeight));
+ x=Math.max(0,Math.min(x,maxWidth-width));
+ y=Math.max(0,Math.min(y,maxHeight-height));
+ box.style.left=`${x}px`;box.style.top=`${y}px`;
+ box.style.width=`${width}px`;box.style.height=`${height}px`;
+ box.dataset.x=x;box.dataset.y=y;box.dataset.width=width;box.dataset.height=height;
+}
+function startCrop(){
+ const entry=currentEntry();
+ if(!entry||entry.type!=="photo")return;
+ cropping=true;
+ $("stage").classList.add("cropping");
+ $("photoTools").hidden=true;
+ $("detailFields").hidden=true;
+ $("detailActions").hidden=true;
+ $("cropActions").hidden=false;
+ $("prevBtn").disabled=true;
+ $("nextBtn").disabled=true;
+ $("detailStatus").textContent="枠を動かすか、四隅を引っ張って範囲を決めてください。";
+ $("stageContent").innerHTML=`<div class="crop-wrap" id="cropWrap">
+  <img id="cropImage" src="${entry.photo}" alt="トリミングする写真">
+  <div class="crop-box" id="cropBox">
+   <span class="crop-handle nw" data-handle="nw"></span>
+   <span class="crop-handle ne" data-handle="ne"></span>
+   <span class="crop-handle sw" data-handle="sw"></span>
+   <span class="crop-handle se" data-handle="se"></span>
+  </div>
+ </div>`;
+ const image=$("cropImage"),box=$("cropBox");
+ const initialize=()=>{
+  image.style.maxHeight=`${$("stage").clientHeight}px`;
+  requestAnimationFrame(()=>{
+   const wrap=$("cropWrap");
+   setCropBox(wrap.clientWidth*.1,wrap.clientHeight*.1,wrap.clientWidth*.8,wrap.clientHeight*.8);
+  });
+ };
+ if(image.complete)initialize();else image.addEventListener("load",initialize,{once:true});
+ box.addEventListener("pointerdown",event=>{
+  const handle=event.target.closest("[data-handle]");
+  cropDrag={
+   mode:handle?handle.dataset.handle:"move",
+   startX:event.clientX,startY:event.clientY,
+   x:Number(box.dataset.x),y:Number(box.dataset.y),
+   width:Number(box.dataset.width),height:Number(box.dataset.height)
+  };
+  box.setPointerCapture(event.pointerId);
+  event.preventDefault();
+ });
+ box.addEventListener("pointermove",event=>{
+  if(!cropDrag)return;
+  const dx=event.clientX-cropDrag.startX,dy=event.clientY-cropDrag.startY;
+  let{x,y,width,height}=cropDrag;
+  if(cropDrag.mode==="move"){x+=dx;y+=dy}
+  if(cropDrag.mode.includes("e"))width+=dx;
+  if(cropDrag.mode.includes("s"))height+=dy;
+  if(cropDrag.mode.includes("w")){x+=dx;width-=dx}
+  if(cropDrag.mode.includes("n")){y+=dy;height-=dy}
+  setCropBox(x,y,width,height);
+  event.preventDefault();
+ });
+ const endDrag=()=>{cropDrag=null};
+ box.addEventListener("pointerup",endDrag);
+ box.addEventListener("pointercancel",endDrag);
+}
+async function saveCrop(){
+ const entry=currentEntry(),image=$("cropImage"),box=$("cropBox"),wrap=$("cropWrap");
+ if(!entry||entry.type!=="photo"||!image||!box||!wrap)return;
+ const categoryValue=$("detailCategory").value;
+ $("saveCropBtn").disabled=true;
+ try{
+  const source=await loadImage(entry.photo);
+  const scaleX=source.naturalWidth/wrap.clientWidth;
+  const scaleY=source.naturalHeight/wrap.clientHeight;
+  const sx=Math.round(Number(box.dataset.x)*scaleX);
+  const sy=Math.round(Number(box.dataset.y)*scaleY);
+  const sw=Math.max(1,Math.round(Number(box.dataset.width)*scaleX));
+  const sh=Math.max(1,Math.round(Number(box.dataset.height)*scaleY));
+  const canvas=document.createElement("canvas");
+  canvas.width=sw;canvas.height=sh;
+  canvas.getContext("2d").drawImage(source,sx,sy,sw,sh,0,0,sw,sh);
+  entry.photo=canvas.toDataURL("image/jpeg",.9);
+  entry.updatedAt=new Date().toISOString();
+  await dbPut(entry);
+  await refreshDetailAfterPhotoChange(entry,"トリミングして保存しました。",categoryValue);
+ }catch(error){
+  $("detailStatus").textContent="トリミングできませんでした。";
+ }finally{$("saveCropBtn").disabled=false}
 }
 async function resizePhoto(file){
  const url=URL.createObjectURL(file);
@@ -497,6 +654,10 @@ $("filterCategory").addEventListener("change",render);
 $("closeDetail").addEventListener("click",closeDetail);
 $("prevBtn").addEventListener("click",()=>move(-1));
 $("nextBtn").addEventListener("click",()=>move(1));
+$("rotateBtn").addEventListener("click",rotatePhoto);
+$("cropBtn").addEventListener("click",startCrop);
+$("saveCropBtn").addEventListener("click",saveCrop);
+$("cancelCropBtn").addEventListener("click",renderDetail);
 $("saveDetail").addEventListener("click",saveDetail);
 $("deleteDetail").addEventListener("click",deleteDetail);
 $("exportBtn").addEventListener("click",exportBackup);
@@ -506,11 +667,12 @@ $("importInput").addEventListener("change",async event=>{
  event.target.value="";
 });
 $("stage").addEventListener("touchstart",event=>{
+ if(cropping)return;
  const touch=event.changedTouches[0];
  touchStart={x:touch.clientX,y:touch.clientY};
 },{passive:true});
 $("stage").addEventListener("touchend",event=>{
- if(!touchStart)return;
+ if(cropping||!touchStart)return;
  const touch=event.changedTouches[0];
  const dx=touch.clientX-touchStart.x,dy=touch.clientY-touchStart.y;
  touchStart=null;
