@@ -71,7 +71,7 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 .icon-btn{flex:0 0 44px;width:44px;height:44px;padding:9px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center}
 .icon-btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon-btn[hidden]{display:none}
-.crop-actions{display:grid;grid-template-columns:1fr;gap:9px;margin-bottom:10px}
+.crop-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
 .crop-actions[hidden]{display:none}
 .editor-panel{margin-bottom:10px;background:#111827;border-radius:14px;padding:12px}
 .editor-panel[hidden]{display:none}
@@ -148,7 +148,8 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 </div>
 <div class="detail-editor">
 <div class="crop-actions" id="cropActions" hidden>
-<button type="button" id="cancelCropBtn" class="secondary">トリミングをやめる</button>
+<button type="button" id="saveCropBtn">保存</button>
+<button type="button" id="cancelCropBtn" class="secondary">キャンセル</button>
 </div>
 <div class="editor-panel" id="editorPanel" hidden>
 <div class="detail-fields" id="detailFields">
@@ -504,7 +505,7 @@ function startCrop(){
  $("cropActions").hidden=false;
  $("prevBtn").disabled=true;
  $("nextBtn").disabled=true;
- $("detailStatus").textContent="枠を動かして指を離すと、そのままトリミングされます。";
+ $("detailStatus").textContent="範囲を選んで、保存を押してください。";
  $("stageContent").innerHTML=`<div class="crop-wrap" id="cropWrap">
   <img id="cropImage" src="${entry.photo}" alt="トリミングする写真">
   <div class="crop-box" id="cropBox">
@@ -549,11 +550,7 @@ function startCrop(){
   if(dx||dy)cropDrag.changed=true;
   event.preventDefault();
  });
- const endDrag=event=>{
-  const changed=cropDrag&&cropDrag.changed;
-  cropDrag=null;
-  if(changed&&event.type==="pointerup")saveCrop();
- };
+ const endDrag=()=>{cropDrag=null};
  box.addEventListener("pointerup",endDrag);
  box.addEventListener("pointercancel",endDrag);
 }
@@ -561,6 +558,7 @@ async function saveCrop(){
  const entry=currentEntry(),image=$("cropImage"),box=$("cropBox"),wrap=$("cropWrap");
  if(!entry||entry.type!=="photo"||!image||!box||!wrap)return;
  const categoryValue=$("detailCategory").value;
+ $("saveCropBtn").disabled=true;
  try{
   const source=await loadImage(entry.photo);
   const wrapRect=wrap.getBoundingClientRect(),imageRect=image.getBoundingClientRect();
@@ -582,7 +580,7 @@ async function saveCrop(){
   await refreshDetailAfterPhotoChange(entry,"トリミングしました。",categoryValue);
  }catch(error){
   $("detailStatus").textContent="トリミングできませんでした。";
- }
+ }finally{$("saveCropBtn").disabled=false}
 }
 async function resizePhoto(file){
  const url=URL.createObjectURL(file);
@@ -758,6 +756,7 @@ $("editBtn").addEventListener("click",()=>{
 $("undoBtn").addEventListener("click",undoPhoto);
 $("rotateBtn").addEventListener("click",rotatePhoto);
 $("cropBtn").addEventListener("click",startCrop);
+$("saveCropBtn").addEventListener("click",saveCrop);
 $("cancelCropBtn").addEventListener("click",renderDetail);
 $("savePhotoBtn").addEventListener("click",savePhoto);
 $("saveDetail").addEventListener("click",saveDetail);
