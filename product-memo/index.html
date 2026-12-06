@@ -1,379 +1,530 @@
 <!doctype html>
-<html lang="ja"><head>
+<html lang="ja">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#db2777">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="商品メモ">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#ffffff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>商品メモ</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
-:root{color-scheme:light dark;--bg:#f7f7f8;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#d1d5db;--pink:#db2777;--red:#dc2626}
-@media(prefers-color-scheme:dark){:root{--bg:#111827;--card:#1f2937;--text:#f9fafb;--muted:#9ca3af;--line:#4b5563}}
-*{box-sizing:border-box}body{margin:0;padding:20px 14px 48px;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif}
-main{max-width:760px;margin:auto}h1{font-size:24px;margin:4px 0}h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-label{font-size:13px;display:block}input,select{width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);font-size:16px}
-button{border:0;border-radius:9px;padding:12px 16px;background:var(--pink);color:#fff;font-size:16px;font-weight:700}
-button.secondary{background:transparent;color:var(--pink);border:1px solid var(--pink)}button.danger{background:transparent;color:var(--red);border:1px solid var(--red);padding:8px 11px;font-size:14px}
-.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}.big{flex:1;min-width:150px;padding:16px}
-.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.slot{border:1px solid var(--line);border-radius:12px;padding:10px}
-.slot img{width:100%;height:150px;object-fit:contain;border-radius:8px;background:#eee}.slot button{padding:8px 10px;font-size:13px}
-.item{border-top:1px solid var(--line);padding:16px 0}.item:first-of-type{border-top:0}.badge{display:inline-block;border:1px solid var(--pink);color:var(--pink);border-radius:999px;padding:2px 8px;font-size:12px}
-.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.photo-grid figure{margin:0}.photo-grid img{width:100%;height:180px;object-fit:contain;border-radius:10px;background:#eee}
-.photo-grid figcaption{font-size:12px;color:var(--muted);text-align:center}.file{display:none}#status{min-height:20px}.summary{display:grid;grid-template-columns:96px 1fr;gap:12px;border-top:1px solid var(--line);padding:12px 0}.summary:first-of-type{border-top:0}.summary img{width:96px;height:96px;object-fit:contain;border-radius:10px;background:#eee}.summary h3{margin:0 0 5px;font-size:16px}
-@media(max-width:560px){.grid{grid-template-columns:1fr}.photos{grid-template-columns:1fr}.photo-grid{grid-template-columns:repeat(3,1fr)}.photo-grid img{height:120px}}
-</style></head><body><main>
+:root{color-scheme:light;--ink:#202124;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb;--accent-dark:#1d4ed8;--soft:#f3f4f6;--danger:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",sans-serif;color:var(--ink);background:#fff}
+main{max-width:760px;margin:0 auto;padding:18px 14px 36px}
+h1{font-size:26px;margin:2px 0 16px}
+button,input,select{font:inherit}
+button{border:0;border-radius:12px;padding:13px 14px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
+button:active{background:var(--accent-dark)}
+button.secondary{background:var(--soft);color:var(--ink)}
+button.danger{background:#fee2e2;color:var(--danger)}
+button:disabled{opacity:.35}
+.register-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.register-actions .wide{grid-column:1/-1}
+.file{display:none}
+#status{min-height:22px;margin:10px 2px;color:var(--muted);font-size:14px}
+.text-form{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:4px}
+.text-form[hidden]{display:none}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;color:var(--muted)}
+input,select{width:100%;margin-top:5px;padding:11px;border:1px solid #d1d5db;border-radius:10px;background:#fff;color:var(--ink);font-size:16px}
+.form-actions{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px}
+.toolbar{display:grid;grid-template-columns:1fr auto;align-items:end;gap:12px;margin:18px 0 10px}
+.count{color:var(--muted);font-size:14px;padding-bottom:11px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.tile{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;border-radius:4px;overflow:hidden;background:var(--soft);color:var(--ink);text-align:left}
+.tile img{width:100%;height:100%;display:block;object-fit:cover}
+.badge{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(0,0,0,.62);color:#fff;border-radius:999px;padding:3px 8px;font-size:12px;font-weight:600}
+.text-tile{height:100%;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:5px;background:#eef4ff}
+.text-tile .category{color:var(--accent-dark);font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.text-tile .character{font-size:17px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.text-tile .price{color:#374151;font-size:15px}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:48px 12px}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted)}
+summary{cursor:pointer;color:var(--ink);font-weight:700}
+.backup-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.note{font-size:13px;line-height:1.6}
+.detail{position:fixed;inset:0;z-index:10;background:#000;color:#fff;display:grid;grid-template-rows:auto 1fr auto;height:100dvh}
+.detail[hidden]{display:none}
+.detail-top{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.detail-top button{background:rgba(255,255,255,.16);color:#fff;padding:9px 13px}
+.stage{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
+.stage img{max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+.detail-text{width:min(88vw,520px);aspect-ratio:1;background:#eef4ff;color:var(--ink);border-radius:22px;padding:30px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+.detail-text .category{color:var(--accent-dark);font-weight:800;font-size:20px;overflow-wrap:anywhere}
+.detail-text .character{font-size:34px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
+.detail-text .price{font-size:24px;color:#374151}
+.nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;padding:0;border-radius:12px;background:rgba(0,0,0,.38);color:#fff;font-size:30px;line-height:1}
+.nav.prev{left:8px}.nav.next{right:8px}
+.detail-editor{background:#111827;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.detail-editor label{color:#d1d5db}
+.detail-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.detail-fields.photo-only{grid-template-columns:1fr}
+.detail-actions{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:10px}
+#detailStatus{min-height:19px;margin-top:7px;color:#d1d5db;font-size:13px}
+@media(max-width:520px){.form-grid{grid-template-columns:1fr}.detail-fields{grid-template-columns:1fr 1fr}.detail-fields label:first-child{grid-column:1/-1}.detail-fields.photo-only label:first-child{grid-column:auto}.text-tile{padding:9px}.text-tile .character{font-size:15px}}
+</style>
+</head>
+<body>
+<main>
 <h1>商品メモ</h1>
-<p class="muted">まず写真だけ撮って保存し、会社名・カテゴリ・値段は後で付けられます。</p>
-<p id="status" class="muted" role="status"></p>
 
-<section class="card">
-<h2>写真を撮る</h2>
-<div class="actions">
-<button type="button" class="big" id="takePhoto">カメラで撮る</button>
-<button type="button" class="big secondary" id="choosePhotos">写真ライブラリから選ぶ</button>
+<section aria-label="登録">
+<div class="register-actions">
+<button type="button" id="cameraBtn">カメラで撮る</button>
+<button type="button" id="libraryBtn" class="secondary">写真を選ぶ</button>
+<button type="button" id="textBtn" class="secondary wide">テキスト登録</button>
 </div>
 <input class="file" id="cameraInput" type="file" accept="image/*" capture="environment">
 <input class="file" id="libraryInput" type="file" accept="image/*" multiple>
-<div class="photos" id="currentPhotos"></div>
-<div class="grid" style="margin-top:12px">
-<label>キャラクター名<input id="newCharacter" list="characters"></label>
-<label>会社名<input id="newCompany" list="companies"></label>
-<label>商品カテゴリ<input id="newCategory" list="categories" placeholder="アクスタ、のれんなど"></label>
-<label>値段（円）<input id="newPrice" type="number" min="0" step="1" inputmode="numeric"></label>
+
+<form class="text-form" id="textForm" hidden>
+<div class="form-grid">
+<label>カテゴリ<input id="textCategory" list="categories" autocomplete="off" placeholder="アクスタ、のれんなど"></label>
+<label>キャラクター<input id="textCharacter" list="characters" autocomplete="off"></label>
+<label>値段（円）<input id="textPrice" type="number" min="0" step="1" inputmode="numeric"></label>
 </div>
-<div class="actions">
-<button type="button" class="big" id="nextProduct">保存して次へ</button>
-<button type="button" class="secondary" id="clearCurrent">撮り直す</button>
+<div class="form-actions">
+<button type="submit">保存</button>
+<button type="button" id="cancelText" class="secondary">閉じる</button>
+</div>
+</form>
+<div id="status" role="status" aria-live="polite"></div>
+</section>
+
+<section aria-label="一覧">
+<div class="toolbar">
+<label>カテゴリ
+<select id="filterCategory">
+<option value="__all">すべて</option>
+<option value="__none">未分類</option>
+</select>
+</label>
+<div class="count" id="count"></div>
+</div>
+<div class="grid" id="grid"></div>
+</section>
+
+<details>
+<summary>バックアップ</summary>
+<p class="note">写真と登録内容はこのiPhoneのブラウザ内に保存されます。機種変更やブラウザのデータ削除に備えて、ときどきバックアップしてください。</p>
+<div class="backup-actions">
+<button type="button" id="exportBtn" class="secondary">書き出す</button>
+<button type="button" id="importBtn" class="secondary">取り込む</button>
+</div>
+<input class="file" id="importInput" type="file" accept="application/json,.json">
+</details>
+</main>
+
+<section class="detail" id="detail" hidden aria-label="詳細">
+<div class="detail-top">
+<button type="button" id="closeDetail">閉じる</button>
+<div id="counter"></div>
+<div style="width:72px"></div>
+</div>
+<div class="stage" id="stage">
+<div id="stageContent"></div>
+<button type="button" class="nav prev" id="prevBtn" aria-label="前へ">‹</button>
+<button type="button" class="nav next" id="nextBtn" aria-label="次へ">›</button>
+</div>
+<div class="detail-editor">
+<div class="detail-fields" id="detailFields">
+<label>カテゴリ<input id="detailCategory" list="categories" autocomplete="off"></label>
+<label id="detailCharacterWrap">キャラクター<input id="detailCharacter" list="characters" autocomplete="off"></label>
+<label id="detailPriceWrap">値段（円）<input id="detailPrice" type="number" min="0" step="1" inputmode="numeric"></label>
+</div>
+<div class="detail-actions">
+<button type="button" id="saveDetail">保存</button>
+<button type="button" id="deleteDetail" class="danger">削除</button>
+</div>
+<div id="detailStatus" role="status" aria-live="polite"></div>
 </div>
 </section>
 
-<section class="card">
-<h2>まとめて仕分け</h2>
-<p class="muted">複数の写真を入れて、商品番号と表・裏・ラベルを選んでから保存できます。</p>
-<div class="actions">
-<button type="button" class="big" id="batchTakePhoto">カメラで追加</button>
-<button type="button" class="big secondary" id="batchChoosePhotos">写真ライブラリから複数選ぶ</button>
-</div>
-<input class="file" id="batchCameraInput" type="file" accept="image/*" capture="environment">
-<input class="file" id="batchLibraryInput" type="file" accept="image/*" multiple>
-<div class="photos" id="batchPhotos"></div>
-<div class="actions">
-<button type="button" class="big" id="saveBatch">仕分けを保存</button>
-<button type="button" class="secondary" id="clearBatch">全部消す</button>
-</div>
-</section>
+<datalist id="categories"></datalist>
+<datalist id="characters"></datalist>
 
-<section class="card">
-<h2>あとでラベリング</h2>
-<div class="grid">
-<label>検索<input id="q" type="search" placeholder="キャラクター名・会社名・カテゴリ"></label>
-<label>状態<select id="filterStatus"><option value="">すべて</option><option value="unorganized">未整理</option><option value="organized">整理済み</option></select></label>
-</div>
-<div id="list"><p class="muted">読み込み中です。</p></div>
-</section>
-
-<section class="card">
-<h2>一覧</h2>
-<div class="grid">
-<label>検索<input id="listQ" type="search" placeholder="キャラクター名・会社名・カテゴリ"></label>
-<label>並び順<select id="listSort"><option value="new">新しい順</option><option value="old">古い順</option><option value="priceAsc">値段が安い順</option><option value="priceDesc">値段が高い順</option></select></label>
-</div>
-<div id="summaryList"></div>
-</section>
-
-<section class="card">
-<h2>バックアップ</h2>
-<p class="muted">バックアップ書き出しは写真も含みます。取り込みは現在のデータに追加されます。</p>
-<div class="actions">
-<button type="button" id="exportBackup">バックアップを書き出す</button>
-<button type="button" class="secondary" id="importButton">バックアップを取り込む</button>
-<button type="button" class="secondary" id="exportCsv">CSVを書き出す</button>
-<input class="file" id="importFile" type="file" accept=".json,application/json">
-</div>
-</section>
-<datalist id="categories"></datalist><datalist id="characters"></datalist><datalist id="companies"></datalist>
-</main><script>
+<script>
 "use strict";
-const CATEGORIES=["アクスタ","アクキー","缶バッジ","ステッカー","ハンドタオル","タオル","のれん","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
-const CATEGORY_MAP={"アクリルスタンド":"アクスタ","アクリルキーホルダー":"アクキー"};
-const PHOTO_KINDS=["front","back","label"];
-const PHOTO_LABELS={front:"表",back:"裏",label:"ラベル"};
 const $=id=>document.getElementById(id);
-let memos=[],currentPhotos={front:"",back:"",label:""},batchPhotos=[];
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function setStatus(text){$("status").textContent=text}
-function normalize(row){
- const photos={front:"",back:"",label:""};
- if(row.photos&&typeof row.photos==="object")PHOTO_KINDS.forEach(k=>{if(typeof row.photos[k]==="string"&&row.photos[k].startsWith("data:image/"))photos[k]=row.photos[k]});
- if(!photos.front&&typeof row.photo==="string"&&row.photo.startsWith("data:image/"))photos.front=row.photo;
- const category=CATEGORY_MAP[row.category]||row.category||"";
- return{
-  id:row.id||uid(),photos,
-  character:String(row.character||""),
-  company:String(row.company||row.maker||""),
-  category:String(category),
-  price:row.price==null?"":String(row.price),
-  createdAt:row.createdAt||new Date().toISOString(),
-  updatedAt:row.updatedAt||row.createdAt||new Date().toISOString()
+const DB_NAME="product-memo-iphone",STORE="memos";
+const PRESET_CATEGORIES=["アクスタ","アクキー","缶バッジ","ステッカー","ハンドタオル","タオル","のれん","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
+let entries=[],visible=[],currentIndex=-1,touchStart=null;
+
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function cleanCategory(value){
+ const category=String(value||"").trim();
+ if(category==="アクリルスタンド")return"アクスタ";
+ if(category==="アクリルキーホルダー")return"アクキー";
+ return category;
+}
+function cleanPrice(value){
+ if(value===""||value===null||value===undefined)return"";
+ const number=Number(value);
+ return Number.isFinite(number)&&number>=0?String(Math.round(number)):"";
+}
+function normalizeEntry(row){
+ if(!row||typeof row!=="object")return null;
+ const base={
+  id:String(row.id||uid()),
+  category:cleanCategory(row.category),
+  createdAt:String(row.createdAt||new Date().toISOString()),
+  updatedAt:String(row.updatedAt||row.createdAt||new Date().toISOString())
  };
-}
-function isOrganized(row){return Boolean(row.company&&row.category&&row.price!=="")}
-function openDb(){return new Promise((resolve,reject)=>{
- const req=indexedDB.open("product-memo-iphone",1);
- req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("memos"))req.result.createObjectStore("memos",{keyPath:"id"})};
- req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
-})}
-async function dbAll(){const db=await openDb();return new Promise((resolve,reject)=>{const req=db.transaction("memos").objectStore("memos").getAll();req.onsuccess=()=>resolve(req.result.map(normalize));req.onerror=()=>reject(req.error)})}
-async function dbPut(row){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction("memos","readwrite");tx.objectStore("memos").put(row);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
-async function dbDelete(id){const db=await openDb();return new Promise((resolve,reject)=>{const tx=db.transaction("memos","readwrite");tx.objectStore("memos").delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
-async function resizePhoto(file){
- const bitmap=await createImageBitmap(file);
- const max=1200,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
- const canvas=document.createElement("canvas");
- canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
- canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
- if(bitmap.close)bitmap.close();
- return canvas.toDataURL("image/jpeg",0.82);
-}
-function renderCurrent(){
- const kinds=PHOTO_KINDS.filter(k=>currentPhotos[k]);
- $("currentPhotos").innerHTML=kinds.length?kinds.map(kind=>`
-  <div class="slot">
-   <strong>${PHOTO_LABELS[kind]}</strong>
-   <img src="${currentPhotos[kind]}" alt="${PHOTO_LABELS[kind]}の写真">
-   <label>役割<select data-role="${kind}">
-    ${PHOTO_KINDS.map(k=>`<option value="${k}" ${k===kind?"selected":""}>${PHOTO_LABELS[k]}</option>`).join("")}
-   </select></label>
-   <div class="actions"><button type="button" class="danger" data-remove="${kind}">外す</button></div>
-  </div>`).join(""):'<p class="muted">まだ写真がありません。</p>';
- document.querySelectorAll("[data-role]").forEach(select=>select.addEventListener("change",()=>{
-  const from=select.dataset.role,to=select.value;
-  if(from!==to){const temp=currentPhotos[to];currentPhotos[to]=currentPhotos[from];currentPhotos[from]=temp}
-  renderCurrent();
- }));
- document.querySelectorAll("[data-remove]").forEach(button=>button.addEventListener("click",()=>{
-  currentPhotos[button.dataset.remove]="";renderCurrent();
- }));
-}
-function updateHistory(){
- const values=(field,extra=[])=>[...new Set([...extra,...memos.map(r=>r[field]).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,"ja"));
- $("characters").innerHTML=values("character").map(v=>`<option value="${esc(v)}"></option>`).join("");
- $("companies").innerHTML=values("company").map(v=>`<option value="${esc(v)}"></option>`).join("");
- $("categories").innerHTML=values("category",CATEGORIES).map(v=>`<option value="${esc(v)}"></option>`).join("");
-}
-function renderSummary(){
- const q=$("listQ").value.trim().toLowerCase(),sort=$("listSort").value;
- const visible=memos.filter(r=>!q||[r.character,r.company,r.category].some(v=>v.toLowerCase().includes(q)));
- visible.sort((a,b)=>{
-  if(sort==="old")return String(a.createdAt).localeCompare(String(b.createdAt));
-  if(sort==="priceAsc")return (a.price===""?Infinity:Number(a.price))-(b.price===""?Infinity:Number(b.price));
-  if(sort==="priceDesc")return (b.price===""?-Infinity:Number(b.price))-(a.price===""?-Infinity:Number(a.price));
-  return String(b.createdAt).localeCompare(String(a.createdAt));
- });
- $("summaryList").innerHTML=visible.length?visible.map(r=>{
-  const photo=r.photos.front||r.photos.label||r.photos.back;
-  const date=r.createdAt?new Date(r.createdAt).toLocaleDateString("ja-JP"):"";
-  return `<article class="summary">
-   ${photo?`<img src="${photo}" alt="商品写真">`:'<div></div>'}
-   <div><h3>${esc(r.character||"キャラクター名なし")}</h3>
-   <div>${esc(r.company||"会社名なし")}｜${esc(r.category||"カテゴリなし")}</div>
-   <div>${r.price!==""?esc(r.price)+"円":"値段なし"}｜${isOrganized(r)?"整理済み":"未整理"}｜${esc(date)}</div></div>
-  </article>`;
- }).join(""):'<p class="muted">該当する商品がありません。</p>';
-}
-function renderBatch(){
- const maxGroup=Math.max(1,...batchPhotos.map(p=>p.group),batchPhotos.length);
- $("batchPhotos").innerHTML=batchPhotos.length?batchPhotos.map((item,index)=>`
-  <div class="slot">
-   <strong>写真${index+1}</strong>
-   <img src="${item.photo}" alt="仕分け写真${index+1}">
-   <label>商品番号<select data-batch-group="${item.id}">
-    ${Array.from({length:maxGroup},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===item.group?"selected":""}>商品${n}</option>`).join("")}
-   </select></label>
-   <label>役割<select data-batch-role="${item.id}">
-    ${PHOTO_KINDS.map(k=>`<option value="${k}" ${k===item.role?"selected":""}>${PHOTO_LABELS[k]}</option>`).join("")}
-   </select></label>
-   <div class="actions"><button type="button" class="danger" data-batch-remove="${item.id}">外す</button></div>
-  </div>`).join(""):'<p class="muted">まだ写真がありません。</p>';
- document.querySelectorAll("[data-batch-group]").forEach(select=>select.addEventListener("change",()=>{
-  const item=batchPhotos.find(p=>p.id===select.dataset.batchGroup);if(item)item.group=Number(select.value);renderBatch();
- }));
- document.querySelectorAll("[data-batch-role]").forEach(select=>select.addEventListener("change",()=>{
-  const item=batchPhotos.find(p=>p.id===select.dataset.batchRole);if(item)item.role=select.value;
- }));
- document.querySelectorAll("[data-batch-remove]").forEach(button=>button.addEventListener("click",()=>{
-  batchPhotos=batchPhotos.filter(p=>p.id!==button.dataset.batchRemove);renderBatch();
- }));
-}
-async function addBatchFiles(files){
- const selected=files.slice(0,Math.max(0,30-batchPhotos.length));
- if(!selected.length){setStatus("仕分け写真は30枚までです。");return}
- setStatus("写真を読み込んでいます。");
- for(const file of selected){
-  const photo=await resizePhoto(file);
-  batchPhotos.push({id:uid(),photo,group:batchPhotos.length+1,role:"front"});
+ if(row.type==="photo"&&typeof row.photo==="string"&&row.photo.startsWith("data:image/")){
+  return{...base,type:"photo",photo:row.photo,character:"",price:"",
+   legacyCharacter:String(row.legacyCharacter||""),legacyPrice:cleanPrice(row.legacyPrice),legacyCompany:String(row.legacyCompany||"")};
  }
- renderBatch();setStatus(`${selected.length}枚を追加しました。商品番号と役割を選んでください。`);
+ if(row.type==="text"){
+  const character=String(row.character||"").trim(),price=cleanPrice(row.price);
+  if(!base.category&&!character&&price==="")return null;
+  return{...base,type:"text",photo:"",character,price};
+ }
+ return null;
 }
+function expandLegacy(row){
+ if(!row||typeof row!=="object")return[];
+ const current=normalizeEntry(row);
+ if(current)return[current];
+ const createdAt=String(row.createdAt||new Date().toISOString());
+ const updatedAt=String(row.updatedAt||createdAt);
+ const category=cleanCategory(row.category);
+ const photos=[];
+ if(row.photos&&typeof row.photos==="object"){
+  for(const kind of["front","back","label"]){
+   if(typeof row.photos[kind]==="string"&&row.photos[kind].startsWith("data:image/"))photos.push([kind,row.photos[kind]]);
+  }
+ }
+ if(!photos.length&&typeof row.photo==="string"&&row.photo.startsWith("data:image/"))photos.push(["photo",row.photo]);
+ if(photos.length){
+  const baseTime=Date.parse(createdAt)||Date.now();
+  return photos.map(([kind,photo],index)=>({
+   id:`${String(row.id||uid())}-${kind}`,
+   type:"photo",photo,category,character:"",price:"",
+   legacyCharacter:String(row.character||row.name||""),
+   legacyPrice:cleanPrice(row.price),
+   legacyCompany:String(row.company||row.maker||""),
+   createdAt:new Date(baseTime-index).toISOString(),updatedAt
+  }));
+ }
+ const character=String(row.character||row.name||"").trim(),price=cleanPrice(row.price);
+ if(category||character||price!==""){
+  return[{id:String(row.id||uid()),type:"text",photo:"",category,character,price,createdAt,updatedAt}];
+ }
+ return[];
+}
+function openDb(){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open(DB_NAME,1);
+  request.onupgradeneeded=()=>{
+   if(!request.result.objectStoreNames.contains(STORE))request.result.createObjectStore(STORE,{keyPath:"id"});
+  };
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+async function dbAll(){
+ const db=await openDb();
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction(STORE,"readonly").objectStore(STORE).getAll();
+  request.onsuccess=()=>resolve(request.result||[]);
+  request.onerror=()=>reject(request.error);
+ });
+}
+async function dbPut(entry){
+ const db=await openDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,"readwrite");
+  tx.objectStore(STORE).put(entry);
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+ });
+}
+async function dbDelete(id){
+ const db=await openDb();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,"readwrite");
+  tx.objectStore(STORE).delete(id);
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+ });
+}
+function sortEntries(){
+ entries.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))||String(b.id).localeCompare(String(a.id)));
+}
+function setStatus(message){$("status").textContent=message}
+function uniqueValues(values){return[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"))}
+function updateHistoryAndFilter(){
+ const categories=uniqueValues([...PRESET_CATEGORIES,...entries.map(entry=>entry.category)]);
+ const characters=uniqueValues(entries.filter(entry=>entry.type==="text").map(entry=>entry.character));
+ $("categories").innerHTML=categories.map(value=>`<option value="${esc(value)}"></option>`).join("");
+ $("characters").innerHTML=characters.map(value=>`<option value="${esc(value)}"></option>`).join("");
+
+ const selected=$("filterCategory").value||"__all";
+ const usedCategories=uniqueValues(entries.map(entry=>entry.category));
+ $("filterCategory").innerHTML=
+  '<option value="__all">すべて</option><option value="__none">未分類</option>'+
+  usedCategories.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join("");
+ $("filterCategory").value=[...$("filterCategory").options].some(option=>option.value===selected)?selected:"__all";
+}
+function priceText(price){return price===""?"":`${Number(price).toLocaleString("ja-JP")}円`}
 function render(){
- updateHistory();renderSummary();
- const q=$("q").value.trim().toLowerCase(),status=$("filterStatus").value;
- const visible=memos.filter(r=>{
-  const organized=isOrganized(r);
-  return(!status||(status==="organized")===organized)&&(!q||[r.character,r.company,r.category].some(v=>v.toLowerCase().includes(q)));
- }).sort((a,b)=>{
-  const ao=isOrganized(a)?1:0,bo=isOrganized(b)?1:0;
-  return ao-bo||String(b.createdAt).localeCompare(String(a.createdAt));
- });
- $("list").innerHTML=visible.length?visible.map(r=>{
-  const photos=PHOTO_KINDS.filter(k=>r.photos[k]).map(k=>`<figure><img src="${r.photos[k]}" alt="${PHOTO_LABELS[k]}の写真"><figcaption>${PHOTO_LABELS[k]}</figcaption></figure>`).join("");
-  const date=r.createdAt?new Date(r.createdAt).toLocaleDateString("ja-JP"):"";
-  return `<article class="item" data-item="${esc(r.id)}">
-   <span class="badge">${isOrganized(r)?"整理済み":"未整理"}</span> <span class="muted">${esc(date)}</span>
-   ${photos?`<div class="photo-grid">${photos}</div>`:'<p class="muted">写真なし</p>'}
-   <div class="grid">
-    <label>キャラクター名<input data-field="character" list="characters" value="${esc(r.character)}"></label>
-    <label>会社名<input data-field="company" list="companies" value="${esc(r.company)}"></label>
-    <label>商品カテゴリ<input data-field="category" list="categories" value="${esc(r.category)}" placeholder="アクスタ、のれんなど"></label>
-    <label>値段（円）<input data-field="price" type="number" min="0" step="1" inputmode="numeric" value="${esc(r.price)}"></label>
-   </div>
-   <div class="actions">
-    <button type="button" data-save="${esc(r.id)}">ラベルを保存</button>
-    <button type="button" class="danger" data-delete="${esc(r.id)}">削除</button>
-   </div>
-  </article>`;
- }).join(""):'<p class="muted">該当する商品がありません。</p>';
-}
-function csvCell(v){const s=String(v??"");return/[",\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s}
-async function shareOrDownload(file){
- if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return}catch(e){if(e.name==="AbortError")return}}
- const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-}
-$("takePhoto").addEventListener("click",()=>$("cameraInput").click());
-$("choosePhotos").addEventListener("click",()=>$("libraryInput").click());
-$("cameraInput").addEventListener("change",async e=>{
- const file=e.target.files[0];if(!file)return;
- try{
-  const photo=await resizePhoto(file);
-  const count=PHOTO_KINDS.filter(k=>currentPhotos[k]).length;
-  if(count>=3){setStatus("写真は3枚までです。役割を確認してください。");return}
-  if(count===0)currentPhotos.front=photo;
-  else if(count===1&&!currentPhotos.label)currentPhotos.label=photo;
-  else{
-   const empty=PHOTO_KINDS.find(k=>!currentPhotos[k]);
-   currentPhotos[empty]=photo;
+ sortEntries();
+ updateHistoryAndFilter();
+ const filter=$("filterCategory").value;
+ visible=entries.filter(entry=>filter==="__all"||(filter==="__none"?!entry.category:entry.category===filter));
+ $("count").textContent=`${visible.length}件`;
+ $("grid").innerHTML=visible.length?visible.map(entry=>{
+  if(entry.type==="photo"){
+   return`<button type="button" class="tile" data-id="${esc(entry.id)}" aria-label="写真を開く">
+    <img src="${entry.photo}" alt="">
+    <span class="badge">${esc(entry.category||"未分類")}</span>
+   </button>`;
   }
-  renderCurrent();setStatus("写真を追加しました。続けて撮るか、保存して次へを押してください。");
- }catch(err){setStatus("写真を読み込めませんでした。")}
- e.target.value="";
-});
-$("libraryInput").addEventListener("change",async e=>{
- const files=[...e.target.files];if(!files.length)return;
+  return`<button type="button" class="tile" data-id="${esc(entry.id)}" aria-label="テキストを開く">
+   <span class="text-tile">
+    <span class="category">${esc(entry.category||"カテゴリなし")}</span>
+    <span class="character">${esc(entry.character||"キャラクターなし")}</span>
+    <span class="price">${esc(priceText(entry.price)||"値段なし")}</span>
+   </span>
+  </button>`;
+ }).join(""):'<div class="empty">まだ登録がありません。</div>';
+ document.querySelectorAll(".tile[data-id]").forEach(tile=>tile.addEventListener("click",()=>openDetail(tile.dataset.id)));
+}
+function currentEntry(){return visible[currentIndex]||null}
+function openDetail(id){
+ currentIndex=visible.findIndex(entry=>entry.id===id);
+ if(currentIndex<0)return;
+ $("detail").hidden=false;
+ document.body.style.overflow="hidden";
+ renderDetail();
+}
+function closeDetail(){
+ $("detail").hidden=true;
+ document.body.style.overflow="";
+ currentIndex=-1;
+}
+function renderDetail(){
+ const entry=currentEntry();
+ if(!entry){closeDetail();return}
+ $("counter").textContent=`${currentIndex+1} / ${visible.length}`;
+ $("stageContent").innerHTML=entry.type==="photo"
+  ?`<img src="${entry.photo}" alt="登録した写真">`
+  :`<div class="detail-text">
+     <div class="category">${esc(entry.category||"カテゴリなし")}</div>
+     <div class="character">${esc(entry.character||"キャラクターなし")}</div>
+     <div class="price">${esc(priceText(entry.price)||"値段なし")}</div>
+    </div>`;
+ $("detailCategory").value=entry.category||"";
+ $("detailCharacter").value=entry.character||"";
+ $("detailPrice").value=entry.price||"";
+ const isPhoto=entry.type==="photo";
+ $("detailCharacterWrap").hidden=isPhoto;
+ $("detailPriceWrap").hidden=isPhoto;
+ $("detailFields").classList.toggle("photo-only",isPhoto);
+ $("prevBtn").disabled=currentIndex<=0;
+ $("nextBtn").disabled=currentIndex>=visible.length-1;
+ $("detailStatus").textContent="";
+}
+function move(delta){
+ const next=currentIndex+delta;
+ if(next<0||next>=visible.length)return;
+ currentIndex=next;
+ renderDetail();
+}
+async function resizePhoto(file){
+ const url=URL.createObjectURL(file);
  try{
-  setStatus("写真を読み込んでいます。");
-  const resized=[];
-  for(const file of files.slice(0,3))resized.push(await resizePhoto(file));
-  currentPhotos={front:"",back:"",label:""};
-  if(resized.length===1)currentPhotos.label=resized[0];
-  else if(resized.length===2){currentPhotos.front=resized[0];currentPhotos.label=resized[1]}
-  else{currentPhotos.front=resized[0];currentPhotos.back=resized[1];currentPhotos.label=resized[2]}
-  renderCurrent();
-  setStatus(files.length>3?"最初の3枚を入れました。役割を確認してください。":"写真を入れました。役割を確認してください。");
- }catch(err){setStatus("写真を読み込めませんでした。")}
- e.target.value="";
-});
-$("clearCurrent").addEventListener("click",()=>{currentPhotos={front:"",back:"",label:""};["newCharacter","newCompany","newCategory","newPrice"].forEach(id=>$(id).value="");renderCurrent();setStatus("入力を消しました。")});
-$("nextProduct").addEventListener("click",async()=>{
- const character=$("newCharacter").value.trim(),company=$("newCompany").value.trim(),category=$("newCategory").value.trim(),price=$("newPrice").value.trim();
- if(!PHOTO_KINDS.some(k=>currentPhotos[k])&&!character&&!company&&!category&&price===""){setStatus("写真かテキストを入力してください。");return}
- const row=normalize({id:uid(),photos:{...currentPhotos},character,company,category,price,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
- try{
-  await dbPut(row);memos.push(row);
-  currentPhotos={front:"",back:"",label:""};["newCharacter","newCompany","newCategory","newPrice"].forEach(id=>$(id).value="");renderCurrent();render();
-  setStatus("保存しました。次の商品を撮ってください。");
-  window.scrollTo({top:0,behavior:"smooth"});
- }catch(err){setStatus("保存できませんでした。")}
-});
-$("batchTakePhoto").addEventListener("click",()=>$("batchCameraInput").click());
-$("batchChoosePhotos").addEventListener("click",()=>$("batchLibraryInput").click());
-$("batchCameraInput").addEventListener("change",async e=>{
- try{await addBatchFiles([...e.target.files])}catch(err){setStatus("写真を読み込めませんでした。")}
- e.target.value="";
-});
-$("batchLibraryInput").addEventListener("change",async e=>{
- try{await addBatchFiles([...e.target.files])}catch(err){setStatus("写真を読み込めませんでした。")}
- e.target.value="";
-});
-$("clearBatch").addEventListener("click",()=>{batchPhotos=[];renderBatch();setStatus("仕分け写真を消しました。")});
-$("saveBatch").addEventListener("click",async()=>{
- if(!batchPhotos.length){setStatus("先に写真を追加してください。");return}
- const groups=new Map();
- for(const item of batchPhotos){
-  if(!groups.has(item.group))groups.set(item.group,{front:"",back:"",label:""});
-  const photos=groups.get(item.group);
-  if(photos[item.role]){setStatus(`商品${item.group}に${PHOTO_LABELS[item.role]}が2枚あります。役割を直してください。`);return}
-  photos[item.role]=item.photo;
+  const image=await new Promise((resolve,reject)=>{
+   const img=new Image();
+   img.onload=()=>resolve(img);
+   img.onerror=reject;
+   img.src=url;
+  });
+  const max=1600,scale=Math.min(1,max/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+  return canvas.toDataURL("image/jpeg",.86);
+ }finally{URL.revokeObjectURL(url)}
+}
+async function addPhotos(files){
+ if(!files.length)return;
+ setStatus("写真を登録しています。");
+ const base=Date.now();
+ let saved=0,failed=0;
+ for(let index=0;index<files.length;index++){
+  try{
+   const photo=await resizePhoto(files[index]);
+   const entry={
+    id:uid(),type:"photo",photo,category:"",character:"",price:"",
+    createdAt:new Date(base-index).toISOString(),updatedAt:new Date(base-index).toISOString()
+   };
+   await dbPut(entry);
+   entries.push(entry);
+   saved++;
+  }catch(error){failed++}
  }
+ render();
+ setStatus(failed?`${saved}枚を登録しました。${failed}枚は登録できませんでした。`:`${saved}枚を登録しました。`);
+}
+async function saveText(event){
+ event.preventDefault();
+ const category=cleanCategory($("textCategory").value);
+ const character=$("textCharacter").value.trim();
+ const price=cleanPrice($("textPrice").value);
+ if(!category&&!character&&price===""){
+  setStatus("カテゴリ、キャラクター、値段のどれかを入力してください。");
+  return;
+ }
+ const now=new Date().toISOString();
+ const entry={id:uid(),type:"text",photo:"",category,character,price,createdAt:now,updatedAt:now};
  try{
-  for(const photos of groups.values()){
-   const row=normalize({id:uid(),photos,character:"",company:"",category:"",price:"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
-   await dbPut(row);memos.push(row);
+  await dbPut(entry);
+  entries.push(entry);
+  render();
+  $("textPrice").value="";
+  setStatus("テキストを登録しました。");
+ }catch(error){setStatus("保存できませんでした。")}
+}
+async function saveDetail(){
+ const entry=currentEntry();
+ if(!entry)return;
+ entry.category=cleanCategory($("detailCategory").value);
+ if(entry.type==="text"){
+  entry.character=$("detailCharacter").value.trim();
+  entry.price=cleanPrice($("detailPrice").value);
+ }
+ entry.updatedAt=new Date().toISOString();
+ try{
+  await dbPut(entry);
+  const id=entry.id;
+  render();
+  const nextIndex=visible.findIndex(item=>item.id===id);
+  if(nextIndex<0){
+   closeDetail();
+   setStatus("保存しました。");
+  }else{
+   currentIndex=nextIndex;
+   renderDetail();
+   $("detailStatus").textContent="保存しました。";
   }
-  const count=groups.size;batchPhotos=[];renderBatch();render();
-  setStatus(`${count}商品を保存しました。あとでラベリングしてください。`);
- }catch(err){setStatus("保存できませんでした。")}
-});
-$("q").addEventListener("input",render);
-$("filterStatus").addEventListener("change",render);
-$("listQ").addEventListener("input",renderSummary);
-$("listSort").addEventListener("change",renderSummary);
-$("list").addEventListener("click",async e=>{
- const save=e.target.closest("[data-save]"),del=e.target.closest("[data-delete]");
- if(save){
-  const article=save.closest("[data-item]"),row=memos.find(r=>r.id===save.dataset.save);
-  if(!row||!article)return;
-  article.querySelectorAll("[data-field]").forEach(input=>row[input.dataset.field]=input.value.trim());
-  row.updatedAt=new Date().toISOString();
-  try{await dbPut(row);setStatus("ラベルを保存しました。");render()}
-  catch(err){setStatus("保存できませんでした。")}
- }
- if(del&&confirm("削除しますか？")){
-  try{await dbDelete(del.dataset.delete);memos=memos.filter(r=>r.id!==del.dataset.delete);setStatus("削除しました。");render()}
-  catch(err){setStatus("削除できませんでした。")}
- }
-});
-$("exportBackup").addEventListener("click",async()=>{
- const data=JSON.stringify({version:2,exportedAt:new Date().toISOString(),memos},null,2);
- await shareOrDownload(new File([data],"product-memos-backup.json",{type:"application/json"}));
-});
-$("exportCsv").addEventListener("click",async()=>{
- const lines=[["キャラクター名","会社名","商品カテゴリ","値段","状態","登録日"],...memos.map(r=>[r.character,r.company,r.category,r.price,isOrganized(r)?"整理済み":"未整理",r.createdAt])];
- const csv="\ufeff"+lines.map(line=>line.map(csvCell).join(",")).join("\r\n");
- await shareOrDownload(new File([csv],"product-memos.csv",{type:"text/csv"}));
-});
-$("importButton").addEventListener("click",()=>$("importFile").click());
-$("importFile").addEventListener("change",async e=>{
- const file=e.target.files[0];if(!file)return;
+ }catch(error){$("detailStatus").textContent="保存できませんでした。"}
+}
+async function deleteDetail(){
+ const entry=currentEntry();
+ if(!entry||!confirm("この登録を削除しますか？"))return;
  try{
-  const parsed=JSON.parse(await file.text());
-  const rows=Array.isArray(parsed)?parsed:parsed.memos;
-  if(!Array.isArray(rows))throw new Error("format");
-  const imported=rows.map(normalize).filter(r=>PHOTO_KINDS.some(k=>r.photos[k])||r.character||r.company||r.category);
-  if(!imported.length)throw new Error("empty");
-  for(const row of imported){if(memos.some(r=>r.id===row.id))row.id=uid();await dbPut(row);memos.push(row)}
-  setStatus(`${imported.length}件を取り込みました。`);render();
- }catch(err){setStatus("バックアップを取り込めませんでした。")}
- e.target.value="";
+  await dbDelete(entry.id);
+  entries=entries.filter(item=>item.id!==entry.id);
+  const oldIndex=currentIndex;
+  render();
+  if(!visible.length){closeDetail();setStatus("削除しました。");return}
+  currentIndex=Math.min(oldIndex,visible.length-1);
+  renderDetail();
+  $("detailStatus").textContent="削除しました。";
+ }catch(error){$("detailStatus").textContent="削除できませんでした。"}
+}
+async function downloadOrShare(blob,filename){
+ const file=new File([blob],filename,{type:blob.type});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){
+  await navigator.share({files:[file],title:filename});
+  return;
+ }
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement("a");
+ link.href=url;link.download=filename;link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function exportBackup(){
+ const data={version:3,exportedAt:new Date().toISOString(),entries};
+ const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+ try{
+  await downloadOrShare(blob,`product-memo-${new Date().toISOString().slice(0,10)}.json`);
+  setStatus("バックアップを書き出しました。");
+ }catch(error){
+  if(error&&error.name!=="AbortError")setStatus("バックアップを書き出せませんでした。");
+ }
+}
+async function importBackup(file){
+ try{
+  const data=JSON.parse(await file.text());
+  const rows=Array.isArray(data)?data:(data.entries||data.memos||[]);
+  const imported=rows.flatMap(expandLegacy).map(entry=>({...entry,id:uid()}));
+  for(const entry of imported)await dbPut(entry);
+  entries.push(...imported);
+  render();
+  setStatus(`${imported.length}件を取り込みました。`);
+ }catch(error){setStatus("バックアップを取り込めませんでした。")}
+}
+async function load(){
+ try{
+  const rows=await dbAll();
+  entries=[];
+  for(const row of rows){
+   const expanded=expandLegacy(row);
+   const isCurrent=expanded.length===1&&expanded[0].id===row.id&&row.type===expanded[0].type;
+   if(!isCurrent){
+    await dbDelete(row.id);
+    for(const entry of expanded)await dbPut(entry);
+   }
+   entries.push(...expanded);
+  }
+  render();
+ }catch(error){
+  setStatus("保存データを読み込めませんでした。");
+ }
+}
+
+$("cameraBtn").addEventListener("click",()=>$("cameraInput").click());
+$("libraryBtn").addEventListener("click",()=>$("libraryInput").click());
+$("cameraInput").addEventListener("change",async event=>{
+ await addPhotos([...event.target.files]);
+ event.target.value="";
 });
-(async()=>{
- try{memos=await dbAll();renderCurrent();renderBatch();render()}
- catch(err){$("list").innerHTML='<p class="muted">データを読み込めませんでした。</p>';setStatus("このブラウザでは保存機能を使えませんでした。")}
- if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
- if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
-})();
-</script></body></html>
+$("libraryInput").addEventListener("change",async event=>{
+ await addPhotos([...event.target.files]);
+ event.target.value="";
+});
+$("textBtn").addEventListener("click",()=>{
+ $("textForm").hidden=!$("textForm").hidden;
+ if(!$("textForm").hidden)$("textCategory").focus();
+});
+$("cancelText").addEventListener("click",()=>{$("textForm").hidden=true});
+$("textForm").addEventListener("submit",saveText);
+$("filterCategory").addEventListener("change",render);
+$("closeDetail").addEventListener("click",closeDetail);
+$("prevBtn").addEventListener("click",()=>move(-1));
+$("nextBtn").addEventListener("click",()=>move(1));
+$("saveDetail").addEventListener("click",saveDetail);
+$("deleteDetail").addEventListener("click",deleteDetail);
+$("exportBtn").addEventListener("click",exportBackup);
+$("importBtn").addEventListener("click",()=>$("importInput").click());
+$("importInput").addEventListener("change",async event=>{
+ if(event.target.files[0])await importBackup(event.target.files[0]);
+ event.target.value="";
+});
+$("stage").addEventListener("touchstart",event=>{
+ const touch=event.changedTouches[0];
+ touchStart={x:touch.clientX,y:touch.clientY};
+},{passive:true});
+$("stage").addEventListener("touchend",event=>{
+ if(!touchStart)return;
+ const touch=event.changedTouches[0];
+ const dx=touch.clientX-touchStart.x,dy=touch.clientY-touchStart.y;
+ touchStart=null;
+ if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))move(dx<0?1:-1);
+},{passive:true});
+document.addEventListener("keydown",event=>{
+ if($("detail").hidden)return;
+ if(event.key==="Escape")closeDetail();
+ if(event.key==="ArrowLeft")move(-1);
+ if(event.key==="ArrowRight")move(1);
+});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+load();
+</script>
+</body>
+</html>
