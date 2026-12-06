@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#db2777">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="商品メモ">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src blob: https://cdn.jsdelivr.net; child-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src blob: https://cdn.jsdelivr.net; child-src blob:; base-uri 'none'; form-action 'none'">
 <title>商品メモ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -46,7 +46,7 @@ a{color:var(--pink)}#status{min-height:20px}.file{display:none}.badge{display:in
 <label class="wide">気になった点<textarea id="points" placeholder="素材、形、印刷、仕掛けなど"></textarea></label>
 <label class="wide">メモ<textarea id="notes"></textarea></label>
 <label class="wide">ラベル読み取り結果<textarea id="labelText" placeholder="ラベル写真から読み取った文字が入ります。修正もできます。"></textarea></label>
-<div class="wide"><span style="font-size:13px">写真</span><div class="actions"><button type="button" class="secondary" id="chooseMultiple">写真ライブラリから複数選ぶ</button><input class="file" id="multiplePhotos" type="file" accept="image/*" multiple></div><div class="photos"><div class="slot"><strong>表</strong><img id="preview-front" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="front">選ぶ</button><button type="button" class="secondary" data-take="front">撮る</button><button type="button" class="danger" data-remove="front" hidden>外す</button></div><input class="file" id="photo-front" type="file" accept="image/*"><input class="file" id="camera-front" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>裏</strong><img id="preview-back" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="back">選ぶ</button><button type="button" class="secondary" data-take="back">撮る</button><button type="button" class="danger" data-remove="back" hidden>外す</button></div><input class="file" id="photo-back" type="file" accept="image/*"><input class="file" id="camera-back" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>ラベル</strong><img id="preview-label" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="label">選ぶ</button><button type="button" class="secondary" data-take="label">撮る</button><button type="button" class="danger" data-remove="label" hidden>外す</button></div><input class="file" id="photo-label" type="file" accept="image/*"><input class="file" id="camera-label" type="file" accept="image/*" capture="environment"></div></div><div class="actions"><button type="button" id="readLabel">ラベル文字を読み取る</button></div></div>
+<div class="wide"><span style="font-size:13px">写真</span><div class="actions"><button type="button" class="secondary" id="chooseMultiple">写真ライブラリから複数選ぶ</button><input class="file" id="multiplePhotos" type="file" accept="image/*" multiple></div><div class="photos"><div class="slot"><strong>表</strong><label>役割<select data-role="front"><option value="front">表</option><option value="back">裏</option><option value="label">ラベル</option></select></label><img id="preview-front" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="front">選ぶ</button><button type="button" class="secondary" data-take="front">撮る</button><button type="button" class="danger" data-remove="front" hidden>外す</button></div><input class="file" id="photo-front" type="file" accept="image/*"><input class="file" id="camera-front" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>裏</strong><label>役割<select data-role="back"><option value="front">表</option><option value="back">裏</option><option value="label">ラベル</option></select></label><img id="preview-back" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="back">選ぶ</button><button type="button" class="secondary" data-take="back">撮る</button><button type="button" class="danger" data-remove="back" hidden>外す</button></div><input class="file" id="photo-back" type="file" accept="image/*"><input class="file" id="camera-back" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>ラベル</strong><label>役割<select data-role="label"><option value="front">表</option><option value="back">裏</option><option value="label">ラベル</option></select></label><img id="preview-label" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="label">選ぶ</button><button type="button" class="secondary" data-take="label">撮る</button><button type="button" class="danger" data-remove="label" hidden>外す</button></div><input class="file" id="photo-label" type="file" accept="image/*"><input class="file" id="camera-label" type="file" accept="image/*" capture="environment"></div></div><div class="actions"><button type="button" id="readLabel">ラベル文字を読み取る</button></div></div>
 </div>
 <div class="actions"><button type="submit">保存</button>
 <button type="button" class="secondary" id="cancelEdit" hidden>編集をやめる</button></div>
@@ -104,6 +104,7 @@ function render(){
 function showPreview(){
  PHOTO_KINDS.forEach(kind=>{
   const img=$("preview-"+kind),remove=document.querySelector(`[data-remove="${kind}"]`);
+  document.querySelector(`[data-role="${kind}"]`).value=kind;
   if(currentPhotos[kind]){img.src=currentPhotos[kind];img.hidden=false;remove.hidden=false}
   else{img.removeAttribute("src");img.hidden=true;remove.hidden=true}
  });
@@ -128,6 +129,14 @@ CATEGORIES.forEach(c=>{$("filterCategory").insertAdjacentHTML("beforeend",`<opti
 $("q").addEventListener("input",render);$("filterCategory").addEventListener("change",render);$("filterOem").addEventListener("change",render);
 document.querySelectorAll("[data-choose]").forEach(button=>button.addEventListener("click",()=>$("photo-"+button.dataset.choose).click()));
 document.querySelectorAll("[data-take]").forEach(button=>button.addEventListener("click",()=>$("camera-"+button.dataset.take).click()));
+document.querySelectorAll("[data-role]").forEach(select=>select.addEventListener("change",()=>{
+ const from=select.dataset.role,to=select.value;
+ if(from!==to){
+  const temp=currentPhotos[to];currentPhotos[to]=currentPhotos[from];currentPhotos[from]=temp;
+  setStatus(PHOTO_LABELS[from]+"と"+PHOTO_LABELS[to]+"を入れ替えました。");
+ }
+ showPreview();
+}));
 document.querySelectorAll("[data-remove]").forEach(button=>button.addEventListener("click",()=>{
  const kind=button.dataset.remove;currentPhotos[kind]="";$("photo-"+kind).value="";$("camera-"+kind).value="";showPreview();
 }));
@@ -178,15 +187,31 @@ $("readLabel").addEventListener("click",async()=>{
  try{
   setStatus("文字読み取りの準備をしています。初回は少し時間がかかります。");
   const Tesseract=await loadTesseract();
-  const result=await Tesseract.recognize(currentPhotos[sourceKind],"jpn+eng",{
-   logger:message=>{if(message.status==="recognizing text")setStatus(`ラベルを読み取っています ${Math.round(message.progress*100)}%`)}
-  });
+  let worker=null;
+  const work=(async()=>{
+   worker=await Tesseract.createWorker("jpn+eng",1,{
+    workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+    corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@5",
+    langPath:"https://tessdata.projectnaptha.com/4.0.0",
+    logger:message=>{
+     if(message.status==="recognizing text")setStatus(`ラベルを読み取っています ${Math.round(message.progress*100)}%`);
+     else if(message.status)setStatus("文字読み取りの準備をしています: "+message.status);
+    }
+   });
+   return worker.recognize(currentPhotos[sourceKind]);
+  })();
+  let result;
+  try{
+   result=await Promise.race([work,new Promise((_,reject)=>setTimeout(()=>reject(new Error("timeout")),120000))]);
+  }finally{
+   if(worker)await worker.terminate().catch(()=>{});
+  }
   const text=(result.data.text||"").trim();
   if(!text)throw new Error("empty");
   $("labelText").value=text;
   setStatus("読み取りました。内容を確認して保存してください。");
  }catch(err){
-  setStatus("読み取れませんでした。明るい場所で、ラベルを大きく写して試してください。");
+  setStatus(err.message==="timeout"?"読み取りが時間切れになりました。通信を確認して、もう一度試してください。":"読み取れませんでした。明るい場所で、ラベルを大きく写して試してください。");
  }finally{button.disabled=false}
 });
 $("list").addEventListener("click",async e=>{
