@@ -423,12 +423,19 @@ async function undoPhoto(){
   $("detailStatus").textContent="戻せませんでした。";
  }
 }
+function dataUrlToBlob(dataUrl){
+ const [header,encoded]=dataUrl.split(",",2);
+ const type=(header.match(/^data:([^;,]+)/)||[])[1]||"image/jpeg";
+ const binary=atob(encoded);
+ const bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ return new Blob([bytes],{type});
+}
 async function savePhoto(){
  const entry=currentEntry();
  if(!entry||entry.type!=="photo"||cropping)return;
  try{
-  const blob=await(await fetch(entry.photo)).blob();
-  await downloadOrShare(blob,`product-memo-${entry.id}.jpg`);
+  await downloadOrShare(dataUrlToBlob(entry.photo),`product-memo-${entry.id}.jpg`);
  }catch(error){
   if(error&&error.name!=="AbortError")$("detailStatus").textContent="写真を保存できませんでした。";
  }
