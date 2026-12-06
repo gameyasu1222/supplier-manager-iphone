@@ -155,12 +155,13 @@ function loadTesseract(){
  return tesseractLoading;
 }
 $("readLabel").addEventListener("click",async()=>{
- if(!currentPhotos.label){setStatus("先にラベル写真を選ぶか撮ってください。");return}
+ const sourceKind=currentPhotos.label?"label":currentPhotos.front?"front":currentPhotos.back?"back":"";
+ if(!sourceKind){setStatus("先に写真を選ぶか撮ってください。");return}
  const button=$("readLabel");button.disabled=true;
  try{
   setStatus("文字読み取りの準備をしています。初回は少し時間がかかります。");
   const Tesseract=await loadTesseract();
-  const result=await Tesseract.recognize(currentPhotos.label,"jpn+eng",{
+  const result=await Tesseract.recognize(currentPhotos[sourceKind],"jpn+eng",{
    logger:message=>{if(message.status==="recognizing text")setStatus(`ラベルを読み取っています ${Math.round(message.progress*100)}%`)}
   });
   const text=(result.data.text||"").trim();
