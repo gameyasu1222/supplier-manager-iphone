@@ -46,7 +46,7 @@ a{color:var(--pink)}#status{min-height:20px}.file{display:none}.badge{display:in
 <label class="wide">気になった点<textarea id="points" placeholder="素材、形、印刷、仕掛けなど"></textarea></label>
 <label class="wide">メモ<textarea id="notes"></textarea></label>
 <label class="wide">ラベル読み取り結果<textarea id="labelText" placeholder="ラベル写真から読み取った文字が入ります。修正もできます。"></textarea></label>
-<div class="wide"><span style="font-size:13px">写真</span><div class="photos"><div class="slot"><strong>表</strong><img id="preview-front" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="front">選ぶ</button><button type="button" class="secondary" data-take="front">撮る</button><button type="button" class="danger" data-remove="front" hidden>外す</button></div><input class="file" id="photo-front" type="file" accept="image/*"><input class="file" id="camera-front" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>裏</strong><img id="preview-back" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="back">選ぶ</button><button type="button" class="secondary" data-take="back">撮る</button><button type="button" class="danger" data-remove="back" hidden>外す</button></div><input class="file" id="photo-back" type="file" accept="image/*"><input class="file" id="camera-back" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>ラベル</strong><img id="preview-label" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="label">選ぶ</button><button type="button" class="secondary" data-take="label">撮る</button><button type="button" class="danger" data-remove="label" hidden>外す</button></div><input class="file" id="photo-label" type="file" accept="image/*"><input class="file" id="camera-label" type="file" accept="image/*" capture="environment"></div></div><div class="actions"><button type="button" id="readLabel">ラベル文字を読み取る</button></div></div>
+<div class="wide"><span style="font-size:13px">写真</span><div class="actions"><button type="button" class="secondary" id="chooseMultiple">写真ライブラリから複数選ぶ</button><input class="file" id="multiplePhotos" type="file" accept="image/*" multiple></div><div class="photos"><div class="slot"><strong>表</strong><img id="preview-front" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="front">選ぶ</button><button type="button" class="secondary" data-take="front">撮る</button><button type="button" class="danger" data-remove="front" hidden>外す</button></div><input class="file" id="photo-front" type="file" accept="image/*"><input class="file" id="camera-front" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>裏</strong><img id="preview-back" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="back">選ぶ</button><button type="button" class="secondary" data-take="back">撮る</button><button type="button" class="danger" data-remove="back" hidden>外す</button></div><input class="file" id="photo-back" type="file" accept="image/*"><input class="file" id="camera-back" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>ラベル</strong><img id="preview-label" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="label">選ぶ</button><button type="button" class="secondary" data-take="label">撮る</button><button type="button" class="danger" data-remove="label" hidden>外す</button></div><input class="file" id="photo-label" type="file" accept="image/*"><input class="file" id="camera-label" type="file" accept="image/*" capture="environment"></div></div><div class="actions"><button type="button" id="readLabel">ラベル文字を読み取る</button></div></div>
 </div>
 <div class="actions"><button type="submit">保存</button>
 <button type="button" class="secondary" id="cancelEdit" hidden>編集をやめる</button></div>
@@ -137,6 +137,23 @@ async function handlePhoto(e,kind){
  catch(err){setStatus("写真を読み込めませんでした。別の写真で試してください。")}
  e.target.value="";
 }
+$("chooseMultiple").addEventListener("click",()=>$("multiplePhotos").click());
+$("multiplePhotos").addEventListener("change",async e=>{
+ const files=[...e.target.files];
+ if(!files.length)return;
+ try{
+  setStatus("写真を読み込んでいます。");
+  const selected=files.slice(0,3);
+  const resized=[];
+  for(const file of selected)resized.push(await resizePhoto(file));
+  currentPhotos={front:"",back:"",label:""};
+  if(resized.length===1)currentPhotos.label=resized[0];
+  else resized.forEach((photo,index)=>{currentPhotos[PHOTO_KINDS[index]]=photo});
+  showPreview();
+  setStatus(files.length>3?"最初の3枚を表・裏・ラベルに入れました。保存を押してください。":resized.length===1?"1枚をラベルに入れました。保存を押してください。":"選んだ順に表・裏・ラベルへ入れました。保存を押してください。");
+ }catch(err){setStatus("写真を読み込めませんでした。別の写真で試してください。")}
+ e.target.value="";
+});
 PHOTO_KINDS.forEach(kind=>{
  $("photo-"+kind).addEventListener("change",e=>handlePhoto(e,kind));
  $("camera-"+kind).addEventListener("change",e=>handlePhoto(e,kind));
