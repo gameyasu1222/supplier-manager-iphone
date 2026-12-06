@@ -75,6 +75,16 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 .icon-btn[hidden]{display:none}
 .crop-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
 .crop-actions[hidden]{display:none}
+.image-actions{margin-bottom:10px;background:#111827;border-radius:14px;padding:10px 12px}
+.image-actions[hidden]{display:none}
+.image-control{display:grid;grid-template-columns:76px minmax(0,1fr) 48px;align-items:center;gap:9px;color:#e5e7eb;font-size:14px}
+.image-control+.image-control{margin-top:7px}
+.image-control input{margin:0;padding:0;border:0;accent-color:var(--accent)}
+.image-control output{text-align:right;font-variant-numeric:tabular-nums}
+.image-edit-buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.image-edit-wrap{position:relative;width:100%;height:100%;overflow:hidden;touch-action:none}
+.image-edit-wrap canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;touch-action:none}
+#brushCanvas{cursor:crosshair}
 .editor-panel{margin-bottom:10px;background:#111827;border-radius:14px;padding:12px}
 .editor-panel[hidden]{display:none}
 .stage.cropping{touch-action:none}
@@ -153,6 +163,14 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 <button type="button" id="saveCropBtn">保存</button>
 <button type="button" id="cancelCropBtn" class="secondary">キャンセル</button>
 </div>
+<div class="image-actions" id="imageActions" hidden>
+<div class="image-control"><label for="brushSize">ブラシ</label><input type="range" id="brushSize" min="8" max="120" step="1" value="36"><output id="brushSizeValue">36</output></div>
+<div class="image-control"><label for="brightness">明るさ</label><input type="range" id="brightness" min="50" max="150" step="1" value="100"><output id="brightnessValue">100%</output></div>
+<div class="image-edit-buttons">
+<button type="button" id="saveImageEditBtn">保存</button>
+<button type="button" id="cancelImageEditBtn" class="secondary">キャンセル</button>
+</div>
+</div>
 <div class="editor-panel" id="editorPanel" hidden>
 <div class="detail-fields" id="detailFields">
 <label>カテゴリ<input id="detailCategory" list="categories" autocomplete="off"></label>
@@ -176,6 +194,9 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 <button type="button" id="cropBtn" class="icon-btn" aria-label="トリミング" title="トリミング">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg>
 </button>
+<button type="button" id="imageEditBtn" class="icon-btn" aria-label="ブラシと明るさ調整" title="ブラシと明るさ調整">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.7 6.3 3 3L8 19l-4 1 1-4Z"/><path d="m13 8 3 3"/><path d="M5 3v3M3.5 4.5h3M19 15v3M17.5 16.5h3"/></svg>
+</button>
 <button type="button" id="savePhotoBtn" class="icon-btn" aria-label="写真を保存" title="写真を保存">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
 </button>
@@ -194,6 +215,7 @@ const $=id=>document.getElementById(id);
 const DB_NAME="product-memo-iphone",STORE="memos";
 const PRESET_CATEGORIES=["アクスタ","アクキー","缶バッジ","ステッカー","ハンドタオル","タオル","のれん","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
 let entries=[],visible=[],currentIndex=-1,touchStart=null,cropping=false,cropDrag=null;
+let imageEditing=false,brushDrawing=false,brushLastPoint=null,brushUsed=false;
 let zoomScale=1,zoomX=0,zoomY=0,pinchState=null,panState=null,suppressSwipe=false,lastTap=null;
 const activePointers=new Map();
 const undoHistory=new Map();
@@ -372,6 +394,7 @@ function fitDetailViewport(){
   detail.style.left="0";
   detail.style.top="0";
  }
+ if(imageEditing)requestAnimationFrame(layoutImageEditCanvases);
 }
 function openDetail(id){
  currentIndex=visible.findIndex(entry=>entry.id===id);
@@ -422,14 +445,17 @@ function renderDetail(){
  $("detailPriceWrap").hidden=isPhoto;
  $("detailFields").classList.toggle("photo-only",isPhoto);
  cropping=false;cropDrag=null;
+ imageEditing=false;brushDrawing=false;brushLastPoint=null;brushUsed=false;
  $("stage").classList.remove("cropping");
  $("detailToolbar").hidden=false;
  $("undoBtn").hidden=!isPhoto;
  $("undoBtn").disabled=!isPhoto||!(undoHistory.get(entry.id)||[]).length;
  $("rotateBtn").hidden=!isPhoto;
  $("cropBtn").hidden=!isPhoto;
+ $("imageEditBtn").hidden=!isPhoto;
  $("savePhotoBtn").hidden=!isPhoto;
  $("cropActions").hidden=true;
+ $("imageActions").hidden=true;
  $("editorPanel").hidden=true;
  $("editBtn").setAttribute("aria-expanded","false");
  $("prevBtn").disabled=currentIndex<=0;
@@ -468,7 +494,7 @@ function rememberPhoto(entry){
 }
 async function undoPhoto(){
  const entry=currentEntry(),stack=entry?undoHistory.get(entry.id):null;
- if(!entry||entry.type!=="photo"||!stack||!stack.length||cropping)return;
+ if(!entry||entry.type!=="photo"||!stack||!stack.length||cropping||imageEditing)return;
  const categoryValue=$("detailCategory").value;
  const previous=stack.pop();
  try{
@@ -491,7 +517,7 @@ function dataUrlToBlob(dataUrl){
 }
 async function savePhoto(){
  const entry=currentEntry();
- if(!entry||entry.type!=="photo"||cropping)return;
+ if(!entry||entry.type!=="photo"||cropping||imageEditing)return;
  try{
   await downloadOrShare(dataUrlToBlob(entry.photo),`product-memo-${entry.id}.jpg`);
  }catch(error){
@@ -500,7 +526,7 @@ async function savePhoto(){
 }
 async function rotatePhoto(){
  const entry=currentEntry();
- if(!entry||entry.type!=="photo"||cropping)return;
+ if(!entry||entry.type!=="photo"||cropping||imageEditing)return;
  const categoryValue=$("detailCategory").value;
  $("rotateBtn").disabled=true;
  $("detailStatus").textContent="回転しています。";
@@ -536,7 +562,7 @@ function setCropBox(x,y,width,height){
 }
 function startCrop(){
  const entry=currentEntry();
- if(!entry||entry.type!=="photo")return;
+ if(!entry||entry.type!=="photo"||imageEditing)return;
  cropping=true;
  $("stage").classList.add("cropping");
  $("detailToolbar").hidden=true;
@@ -620,6 +646,127 @@ async function saveCrop(){
  }catch(error){
   $("detailStatus").textContent="トリミングできませんでした。";
  }finally{$("saveCropBtn").disabled=false}
+}
+
+function layoutImageEditCanvases(){
+ const base=$("editBaseCanvas"),brush=$("brushCanvas"),stage=$("stage");
+ if(!base||!brush||!stage)return;
+ const scale=Math.min(stage.clientWidth/base.width,stage.clientHeight/base.height);
+ const width=Math.max(1,Math.floor(base.width*scale));
+ const height=Math.max(1,Math.floor(base.height*scale));
+ for(const canvas of[base,brush]){
+  canvas.style.width=`${width}px`;
+  canvas.style.height=`${height}px`;
+ }
+}
+function brushPoint(event){
+ const canvas=$("brushCanvas"),rect=canvas.getBoundingClientRect();
+ return{
+  x:(event.clientX-rect.left)*canvas.width/rect.width,
+  y:(event.clientY-rect.top)*canvas.height/rect.height,
+  scale:canvas.width/rect.width
+ };
+}
+function drawBrushLine(from,to){
+ const canvas=$("brushCanvas");
+ if(!canvas)return;
+ const context=canvas.getContext("2d");
+ context.strokeStyle="#fff";
+ context.fillStyle="#fff";
+ context.lineCap="round";
+ context.lineJoin="round";
+ context.lineWidth=Number($("brushSize").value)*to.scale;
+ context.beginPath();
+ context.moveTo(from.x,from.y);
+ context.lineTo(to.x,to.y);
+ context.stroke();
+ brushUsed=true;
+}
+async function startImageEdit(){
+ const entry=currentEntry();
+ if(!entry||entry.type!=="photo"||cropping||imageEditing)return;
+ try{
+  const image=await loadImage(entry.photo);
+  imageEditing=true;brushDrawing=false;brushLastPoint=null;brushUsed=false;
+  $("detailToolbar").hidden=true;
+  $("editorPanel").hidden=true;
+  $("cropActions").hidden=true;
+  $("imageActions").hidden=false;
+  $("prevBtn").disabled=true;
+  $("nextBtn").disabled=true;
+  $("brushSize").value="36";
+  $("brushSizeValue").textContent="36";
+  $("brightness").value="100";
+  $("brightnessValue").textContent="100%";
+  $("detailStatus").textContent="指でなぞると白く塗れます。";
+  $("stageContent").innerHTML=`<div class="image-edit-wrap" id="imageEditWrap">
+   <canvas id="editBaseCanvas" width="${image.naturalWidth}" height="${image.naturalHeight}"></canvas>
+   <canvas id="brushCanvas" width="${image.naturalWidth}" height="${image.naturalHeight}" aria-label="白く塗る範囲"></canvas>
+  </div>`;
+  $("editBaseCanvas").getContext("2d").drawImage(image,0,0);
+  layoutImageEditCanvases();
+  const brush=$("brushCanvas");
+  brush.addEventListener("pointerdown",event=>{
+   if(!imageEditing)return;
+   brushDrawing=true;
+   brushLastPoint=brushPoint(event);
+   drawBrushLine(brushLastPoint,brushLastPoint);
+   brush.setPointerCapture(event.pointerId);
+   event.preventDefault();
+  });
+  brush.addEventListener("pointermove",event=>{
+   if(!imageEditing||!brushDrawing)return;
+   const point=brushPoint(event);
+   drawBrushLine(brushLastPoint,point);
+   brushLastPoint=point;
+   event.preventDefault();
+  });
+  const endBrush=event=>{
+   brushDrawing=false;brushLastPoint=null;
+   event.preventDefault();
+  };
+  brush.addEventListener("pointerup",endBrush);
+  brush.addEventListener("pointercancel",endBrush);
+ }catch(error){
+  imageEditing=false;
+  $("detailStatus").textContent="画像編集を開けませんでした。";
+ }
+}
+async function saveImageEdit(){
+ const entry=currentEntry(),base=$("editBaseCanvas"),brush=$("brushCanvas");
+ if(!entry||entry.type!=="photo"||!imageEditing||!base||!brush)return;
+ const brightness=Number($("brightness").value);
+ if(!brushUsed&&brightness===100){
+  renderDetail();
+  $("detailStatus").textContent="変更はありません。";
+  return;
+ }
+ const categoryValue=$("detailCategory").value;
+ $("saveImageEditBtn").disabled=true;
+ try{
+  const canvas=document.createElement("canvas");
+  canvas.width=base.width;canvas.height=base.height;
+  const context=canvas.getContext("2d");
+  context.drawImage(base,0,0);
+  if(brightness!==100){
+   const imageData=context.getImageData(0,0,canvas.width,canvas.height);
+   const data=imageData.data,factor=brightness/100;
+   for(let i=0;i<data.length;i+=4){
+    data[i]=Math.min(255,data[i]*factor);
+    data[i+1]=Math.min(255,data[i+1]*factor);
+    data[i+2]=Math.min(255,data[i+2]*factor);
+   }
+   context.putImageData(imageData,0,0);
+  }
+  context.drawImage(brush,0,0);
+  rememberPhoto(entry);
+  entry.photo=canvas.toDataURL("image/jpeg",.9);
+  entry.updatedAt=new Date().toISOString();
+  await dbPut(entry);
+  await refreshDetailAfterPhotoChange(entry,"画像編集を保存しました。",categoryValue);
+ }catch(error){
+  $("detailStatus").textContent="画像編集を保存できませんでした。";
+ }finally{$("saveImageEditBtn").disabled=false}
 }
 async function resizePhoto(file){
  const url=URL.createObjectURL(file);
@@ -797,6 +944,15 @@ $("rotateBtn").addEventListener("click",rotatePhoto);
 $("cropBtn").addEventListener("click",startCrop);
 $("saveCropBtn").addEventListener("click",saveCrop);
 $("cancelCropBtn").addEventListener("click",renderDetail);
+$("imageEditBtn").addEventListener("click",startImageEdit);
+$("saveImageEditBtn").addEventListener("click",saveImageEdit);
+$("cancelImageEditBtn").addEventListener("click",renderDetail);
+$("brushSize").addEventListener("input",event=>{$("brushSizeValue").textContent=event.target.value});
+$("brightness").addEventListener("input",event=>{
+ $("brightnessValue").textContent=`${event.target.value}%`;
+ const base=$("editBaseCanvas");
+ if(base)base.style.filter=`brightness(${event.target.value}%)`;
+});
 $("savePhotoBtn").addEventListener("click",savePhoto);
 $("saveDetail").addEventListener("click",saveDetail);
 $("deleteDetail").addEventListener("click",deleteDetail);
@@ -807,7 +963,7 @@ $("importInput").addEventListener("change",async event=>{
  event.target.value="";
 });
 $("stage").addEventListener("pointerdown",event=>{
- if(cropping||!detailPhoto()||event.target.closest("button"))return;
+ if(cropping||imageEditing||!detailPhoto()||event.target.closest("button"))return;
  activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
  $("stage").setPointerCapture(event.pointerId);
  if(activePointers.size===2){
@@ -825,7 +981,7 @@ $("stage").addEventListener("pointerdown",event=>{
  event.preventDefault();
 });
 $("stage").addEventListener("pointermove",event=>{
- if(cropping||!activePointers.has(event.pointerId))return;
+ if(cropping||imageEditing||!activePointers.has(event.pointerId))return;
  activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
  if(activePointers.size===2&&pinchState){
   const [a,b]=[...activePointers.values()];
@@ -868,12 +1024,12 @@ const endPointer=event=>{
 $("stage").addEventListener("pointerup",endPointer);
 $("stage").addEventListener("pointercancel",endPointer);
 $("stage").addEventListener("touchstart",event=>{
- if(cropping)return;
+ if(cropping||imageEditing)return;
  const touch=event.changedTouches[0];
  touchStart={x:touch.clientX,y:touch.clientY};
 },{passive:true});
 $("stage").addEventListener("touchend",event=>{
- if(cropping||!touchStart)return;
+ if(cropping||imageEditing||!touchStart)return;
  const touch=event.changedTouches[0];
  const dx=touch.clientX-touchStart.x,dy=touch.clientY-touchStart.y;
  touchStart=null;
@@ -883,6 +1039,7 @@ $("stage").addEventListener("touchend",event=>{
 document.addEventListener("keydown",event=>{
  if($("detail").hidden)return;
  if(event.key==="Escape")closeDetail();
+ if(cropping||imageEditing)return;
  if(event.key==="ArrowLeft")move(-1);
  if(event.key==="ArrowRight")move(1);
 });
