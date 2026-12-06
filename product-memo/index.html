@@ -52,6 +52,22 @@ button.secondary{background:transparent;color:var(--pink);border:1px solid var(-
 </section>
 
 <section class="card">
+<h2>まとめて仕分け</h2>
+<p class="muted">複数の写真を入れて、商品番号と表・裏・ラベルを選んでから保存できます。</p>
+<div class="actions">
+<button type="button" class="big" id="batchTakePhoto">カメラで追加</button>
+<button type="button" class="big secondary" id="batchChoosePhotos">写真ライブラリから複数選ぶ</button>
+</div>
+<input class="file" id="batchCameraInput" type="file" accept="image/*" capture="environment">
+<input class="file" id="batchLibraryInput" type="file" accept="image/*" multiple>
+<div class="photos" id="batchPhotos"></div>
+<div class="actions">
+<button type="button" class="big" id="saveBatch">仕分けを保存</button>
+<button type="button" class="secondary" id="clearBatch">全部消す</button>
+</div>
+</section>
+
+<section class="card">
 <h2>あとでラベリング</h2>
 <div class="grid">
 <label>検索<input id="q" type="search" placeholder="キャラクター名・会社名・カテゴリ"></label>
@@ -87,7 +103,7 @@ const CATEGORY_MAP={"アクリルスタンド":"アクスタ","アクリルキ�
 const PHOTO_KINDS=["front","back","label"];
 const PHOTO_LABELS={front:"表",back:"裏",label:"ラベル"};
 const $=id=>document.getElementById(id);
-let memos=[],currentPhotos={front:"",back:"",label:""};
+let memos=[],currentPhotos={front:"",back:"",label:""},batchPhotos=[];
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function setStatus(text){$("status").textContent=text}
@@ -170,6 +186,40 @@ function renderSummary(){
   </article>`;
  }).join(""):'<p class="muted">該当する商品がありません。</p>';
 }
+function renderBatch(){
+ const maxGroup=Math.max(1,...batchPhotos.map(p=>p.group),batchPhotos.length);
+ $("batchPhotos").innerHTML=batchPhotos.length?batchPhotos.map((item,index)=>`
+  <div class="slot">
+   <strong>写真${index+1}</strong>
+   <img src="${item.photo}" alt="仕分け写真${index+1}">
+   <label>商品番号<select data-batch-group="${item.id}">
+    ${Array.from({length:maxGroup},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===item.group?"selected":""}>商品${n}</option>`).join("")}
+   </select></label>
+   <label>役割<select data-batch-role="${item.id}">
+    ${PHOTO_KINDS.map(k=>`<option value="${k}" ${k===item.role?"selected":""}>${PHOTO_LABELS[k]}</option>`).join("")}
+   </select></label>
+   <div class="actions"><button type="button" class="danger" data-batch-remove="${item.id}">外す</button></div>
+  </div>`).join(""):'<p class="muted">まだ写真がありません。</p>';
+ document.querySelectorAll("[data-batch-group]").forEach(select=>select.addEventListener("change",()=>{
+  const item=batchPhotos.find(p=>p.id===select.dataset.batchGroup);if(item)item.group=Number(select.value);renderBatch();
+ }));
+ document.querySelectorAll("[data-batch-role]").forEach(select=>select.addEventListener("change",()=>{
+  const item=batchPhotos.find(p=>p.id===select.dataset.batchRole);if(item)item.role=select.value;
+ }));
+ document.querySelectorAll("[data-batch-remove]").forEach(button=>button.addEventListener("click",()=>{
+  batchPhotos=batchPhotos.filter(p=>p.id!==button.dataset.batchRemove);renderBatch();
+ }));
+}
+async function addBatchFiles(files){
+ const selected=files.slice(0,Math.max(0,30-batchPhotos.length));
+ if(!selected.length){setStatus("仕分け写真は30枚までです。");return}
+ setStatus("写真を読み込んでいます。");
+ for(const file of selected){
+  const photo=await resizePhoto(file);
+  batchPhotos.push({id:uid(),photo,group:batchPhotos.length+1,role:"front"});
+ }
+ renderBatch();setStatus(`${selected.length}枚を追加しました。商品番号と役割を選んでください。`);
+}
 function render(){
  updateHistory();renderSummary();
  const q=$("q").value.trim().toLowerCase(),status=$("filterStatus").value;
@@ -249,6 +299,35 @@ $("nextProduct").addEventListener("click",async()=>{
   window.scrollTo({top:0,behavior:"smooth"});
  }catch(err){setStatus("保存できませんでした。")}
 });
+$("batchTakePhoto").addEventListener("click",()=>$("batchCameraInput").click());
+$("batchChoosePhotos").addEventListener("click",()=>$("batchLibraryInput").click());
+$("batchCameraInput").addEventListener("change",async e=>{
+ try{await addBatchFiles([...e.target.files])}catch(err){setStatus("写真を読み込めませんでした。")}
+ e.target.value="";
+});
+$("batchLibraryInput").addEventListener("change",async e=>{
+ try{await addBatchFiles([...e.target.files])}catch(err){setStatus("写真を読み込めませんでした。")}
+ e.target.value="";
+});
+$("clearBatch").addEventListener("click",()=>{batchPhotos=[];renderBatch();setStatus("仕分け写真を消しました。")});
+$("saveBatch").addEventListener("click",async()=>{
+ if(!batchPhotos.length){setStatus("先に写真を追加してください。");return}
+ const groups=new Map();
+ for(const item of batchPhotos){
+  if(!groups.has(item.group))groups.set(item.group,{front:"",back:"",label:""});
+  const photos=groups.get(item.group);
+  if(photos[item.role]){setStatus(`商品${item.group}に${PHOTO_LABELS[item.role]}が2枚あります。役割を直してください。`);return}
+  photos[item.role]=item.photo;
+ }
+ try{
+  for(const photos of groups.values()){
+   const row=normalize({id:uid(),photos,character:"",company:"",category:"",price:"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+   await dbPut(row);memos.push(row);
+  }
+  const count=groups.size;batchPhotos=[];renderBatch();render();
+  setStatus(`${count}商品を保存しました。あとでラベリングしてください。`);
+ }catch(err){setStatus("保存できませんでした。")}
+});
 $("q").addEventListener("input",render);
 $("filterStatus").addEventListener("change",render);
 $("listQ").addEventListener("input",renderSummary);
@@ -292,7 +371,7 @@ $("importFile").addEventListener("change",async e=>{
  e.target.value="";
 });
 (async()=>{
- try{memos=await dbAll();renderCurrent();render()}
+ try{memos=await dbAll();renderCurrent();renderBatch();render()}
  catch(err){$("list").innerHTML='<p class="muted">データを読み込めませんでした。</p>';setStatus("このブラウザでは保存機能を使えませんでした。")}
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
  if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
