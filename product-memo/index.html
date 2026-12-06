@@ -11,8 +11,9 @@
 <style>
 :root{color-scheme:light;--ink:#202124;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb;--accent-dark:#1d4ed8;--soft:#f3f4f6;--danger:#b91c1c}
 *{box-sizing:border-box}
+html,body{width:100%;max-width:100%;overflow-x:hidden}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI",sans-serif;color:var(--ink);background:#fff}
-main{max-width:760px;margin:0 auto;padding:18px 14px 36px}
+main{width:min(100%,760px);max-width:760px;margin:0 auto;padding:18px 14px 36px}
 h1{font-size:26px;margin:2px 0 16px}
 button,input,select{font:inherit}
 button{border:0;border-radius:12px;padding:13px 14px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer}
@@ -45,14 +46,14 @@ details{margin-top:28px;border-top:1px solid var(--line);padding-top:16px;color:
 summary{cursor:pointer;color:var(--ink);font-weight:700}
 .backup-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .note{font-size:13px;line-height:1.6}
-.detail{position:fixed;top:0;left:0;right:0;z-index:10;background:#000;color:#fff;display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100vh;height:100svh}
+.detail{position:fixed;top:0;left:0;z-index:10;width:100vw;max-width:100vw;overflow:hidden;background:#000;color:#fff;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:100vh;height:100svh}
 .detail[hidden]{display:none}
-.detail-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+.detail-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
 .detail-top>button{background:rgba(255,255,255,.16);color:#fff;padding:8px 12px}
 #counter{text-align:center;white-space:nowrap}
-.stage{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y}
-#stageContent{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
-.stage img{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+.stage{position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:pan-y}
+#stageContent{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.stage img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
 .detail-text{width:min(88vw,520px);aspect-ratio:1;background:#eef4ff;color:var(--ink);border-radius:22px;padding:30px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
 .detail-text .category{color:var(--accent-dark);font-weight:800;font-size:20px;overflow-wrap:anywhere}
 .detail-text .character{font-size:34px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
@@ -65,18 +66,18 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 .detail-fields.photo-only{grid-template-columns:1fr}
 .detail-actions{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:10px}
 #detailStatus{min-height:0;margin-top:4px;color:#d1d5db;font-size:13px;text-align:center}
-.detail-toolbar{display:flex;justify-content:flex-end;gap:7px}
+.detail-toolbar{display:flex;justify-content:flex-end;gap:6px;min-width:0}
 .detail-toolbar[hidden]{display:none}
-.icon-btn{width:38px;height:38px;padding:8px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center}
+.icon-btn{flex:0 0 36px;width:36px;height:36px;padding:7px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center}
 .icon-btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon-btn[hidden]{display:none}
-.crop-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+.crop-actions{display:grid;grid-template-columns:1fr;gap:9px;margin-bottom:10px}
 .crop-actions[hidden]{display:none}
 .editor-panel{margin-bottom:10px;background:#111827;border-radius:14px;padding:12px}
 .editor-panel[hidden]{display:none}
 .stage.cropping{touch-action:none}
-.crop-wrap{position:relative;line-height:0;max-width:100%;max-height:100%}
-.crop-wrap img{max-width:100%;max-height:100%}
+.crop-wrap{position:relative;line-height:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.crop-wrap img{width:auto;height:auto;max-width:100%;max-height:100%}
 .crop-box{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.58);cursor:move;touch-action:none}
 .crop-handle{position:absolute;width:28px;height:28px;margin:-14px;border:3px solid #fff;border-radius:50%;background:var(--accent);touch-action:none}
 .crop-handle.nw{left:0;top:0;cursor:nwse-resize}.crop-handle.ne{right:0;top:0;cursor:nesw-resize}
@@ -140,11 +141,17 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 <button type="button" id="closeDetail">閉じる</button>
 <div id="counter"></div>
 <div class="detail-toolbar" id="detailToolbar">
+<button type="button" id="undoBtn" class="icon-btn" aria-label="戻す" title="戻す">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+</button>
 <button type="button" id="rotateBtn" class="icon-btn" aria-label="右に90度回転" title="右に90度回転">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v5h-5"/></svg>
 </button>
 <button type="button" id="cropBtn" class="icon-btn" aria-label="トリミング" title="トリミング">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg>
+</button>
+<button type="button" id="savePhotoBtn" class="icon-btn" aria-label="写真を保存" title="写真を保存">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
 </button>
 <button type="button" id="editBtn" class="icon-btn" aria-label="カテゴリなどを編集" aria-expanded="false" title="カテゴリなどを編集">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
@@ -153,8 +160,7 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 </div>
 <div class="detail-editor">
 <div class="crop-actions" id="cropActions" hidden>
-<button type="button" id="saveCropBtn">トリミングを保存</button>
-<button type="button" id="cancelCropBtn" class="secondary">キャンセル</button>
+<button type="button" id="cancelCropBtn" class="secondary">トリミングをやめる</button>
 </div>
 <div class="editor-panel" id="editorPanel" hidden>
 <div class="detail-fields" id="detailFields">
@@ -185,6 +191,7 @@ const $=id=>document.getElementById(id);
 const DB_NAME="product-memo-iphone",STORE="memos";
 const PRESET_CATEGORIES=["アクスタ","アクキー","缶バッジ","ステッカー","ハンドタオル","タオル","のれん","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
 let entries=[],visible=[],currentIndex=-1,touchStart=null,cropping=false,cropDrag=null;
+const undoHistory=new Map();
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -359,8 +366,11 @@ function renderDetail(){
  cropping=false;cropDrag=null;
  $("stage").classList.remove("cropping");
  $("detailToolbar").hidden=false;
+ $("undoBtn").hidden=!isPhoto;
+ $("undoBtn").disabled=!isPhoto||!(undoHistory.get(entry.id)||[]).length;
  $("rotateBtn").hidden=!isPhoto;
  $("cropBtn").hidden=!isPhoto;
+ $("savePhotoBtn").hidden=!isPhoto;
  $("cropActions").hidden=true;
  $("editorPanel").hidden=true;
  $("editBtn").setAttribute("aria-expanded","false");
@@ -392,6 +402,37 @@ async function refreshDetailAfterPhotoChange(entry,message,categoryValue){
  $("detailCategory").value=categoryValue;
  $("detailStatus").textContent=message;
 }
+function rememberPhoto(entry){
+ const stack=undoHistory.get(entry.id)||[];
+ stack.push(entry.photo);
+ if(stack.length>10)stack.shift();
+ undoHistory.set(entry.id,stack);
+}
+async function undoPhoto(){
+ const entry=currentEntry(),stack=entry?undoHistory.get(entry.id):null;
+ if(!entry||entry.type!=="photo"||!stack||!stack.length||cropping)return;
+ const categoryValue=$("detailCategory").value;
+ const previous=stack.pop();
+ try{
+  entry.photo=previous;
+  entry.updatedAt=new Date().toISOString();
+  await dbPut(entry);
+  await refreshDetailAfterPhotoChange(entry,"戻しました。",categoryValue);
+ }catch(error){
+  stack.push(previous);
+  $("detailStatus").textContent="戻せませんでした。";
+ }
+}
+async function savePhoto(){
+ const entry=currentEntry();
+ if(!entry||entry.type!=="photo"||cropping)return;
+ try{
+  const blob=await(await fetch(entry.photo)).blob();
+  await downloadOrShare(blob,`product-memo-${entry.id}.jpg`);
+ }catch(error){
+  if(error&&error.name!=="AbortError")$("detailStatus").textContent="写真を保存できませんでした。";
+ }
+}
 async function rotatePhoto(){
  const entry=currentEntry();
  if(!entry||entry.type!=="photo"||cropping)return;
@@ -407,6 +448,7 @@ async function rotatePhoto(){
   context.translate(canvas.width/2,canvas.height/2);
   context.rotate(Math.PI/2);
   context.drawImage(image,-image.naturalWidth/2,-image.naturalHeight/2);
+  rememberPhoto(entry);
   entry.photo=canvas.toDataURL("image/jpeg",.9);
   entry.updatedAt=new Date().toISOString();
   await dbPut(entry);
@@ -437,7 +479,7 @@ function startCrop(){
  $("cropActions").hidden=false;
  $("prevBtn").disabled=true;
  $("nextBtn").disabled=true;
- $("detailStatus").textContent="枠を動かすか、四隅を引っ張って範囲を決めてください。";
+ $("detailStatus").textContent="枠を動かして指を離すと、そのままトリミングされます。";
  $("stageContent").innerHTML=`<div class="crop-wrap" id="cropWrap">
   <img id="cropImage" src="${entry.photo}" alt="トリミングする写真">
   <div class="crop-box" id="cropBox">
@@ -451,14 +493,16 @@ function startCrop(){
  const initialize=()=>{
   image.style.maxHeight=`${$("stage").clientHeight}px`;
   requestAnimationFrame(()=>{
-   const wrap=$("cropWrap");
-   setCropBox(wrap.clientWidth*.1,wrap.clientHeight*.1,wrap.clientWidth*.8,wrap.clientHeight*.8);
+   const wrap=$("cropWrap"),wrapRect=wrap.getBoundingClientRect(),imageRect=image.getBoundingClientRect();
+   const left=imageRect.left-wrapRect.left,top=imageRect.top-wrapRect.top;
+   setCropBox(left+imageRect.width*.1,top+imageRect.height*.1,imageRect.width*.8,imageRect.height*.8);
   });
  };
  if(image.complete)initialize();else image.addEventListener("load",initialize,{once:true});
  box.addEventListener("pointerdown",event=>{
   const handle=event.target.closest("[data-handle]");
   cropDrag={
+   changed:false,
    mode:handle?handle.dataset.handle:"move",
    startX:event.clientX,startY:event.clientY,
    x:Number(box.dataset.x),y:Number(box.dataset.y),
@@ -477,9 +521,14 @@ function startCrop(){
   if(cropDrag.mode.includes("w")){x+=dx;width-=dx}
   if(cropDrag.mode.includes("n")){y+=dy;height-=dy}
   setCropBox(x,y,width,height);
+  if(dx||dy)cropDrag.changed=true;
   event.preventDefault();
  });
- const endDrag=()=>{cropDrag=null};
+ const endDrag=event=>{
+  const changed=cropDrag&&cropDrag.changed;
+  cropDrag=null;
+  if(changed&&event.type==="pointerup")saveCrop();
+ };
  box.addEventListener("pointerup",endDrag);
  box.addEventListener("pointercancel",endDrag);
 }
@@ -487,25 +536,28 @@ async function saveCrop(){
  const entry=currentEntry(),image=$("cropImage"),box=$("cropBox"),wrap=$("cropWrap");
  if(!entry||entry.type!=="photo"||!image||!box||!wrap)return;
  const categoryValue=$("detailCategory").value;
- $("saveCropBtn").disabled=true;
  try{
   const source=await loadImage(entry.photo);
-  const scaleX=source.naturalWidth/wrap.clientWidth;
-  const scaleY=source.naturalHeight/wrap.clientHeight;
-  const sx=Math.round(Number(box.dataset.x)*scaleX);
-  const sy=Math.round(Number(box.dataset.y)*scaleY);
-  const sw=Math.max(1,Math.round(Number(box.dataset.width)*scaleX));
-  const sh=Math.max(1,Math.round(Number(box.dataset.height)*scaleY));
+  const wrapRect=wrap.getBoundingClientRect(),imageRect=image.getBoundingClientRect();
+  const scaleX=source.naturalWidth/imageRect.width;
+  const scaleY=source.naturalHeight/imageRect.height;
+  const rawX=(Number(box.dataset.x)-(imageRect.left-wrapRect.left))*scaleX;
+  const rawY=(Number(box.dataset.y)-(imageRect.top-wrapRect.top))*scaleY;
+  const sx=Math.max(0,Math.min(source.naturalWidth-1,Math.round(rawX)));
+  const sy=Math.max(0,Math.min(source.naturalHeight-1,Math.round(rawY)));
+  const sw=Math.max(1,Math.min(source.naturalWidth-sx,Math.round(Number(box.dataset.width)*scaleX)));
+  const sh=Math.max(1,Math.min(source.naturalHeight-sy,Math.round(Number(box.dataset.height)*scaleY)));
   const canvas=document.createElement("canvas");
   canvas.width=sw;canvas.height=sh;
   canvas.getContext("2d").drawImage(source,sx,sy,sw,sh,0,0,sw,sh);
+  rememberPhoto(entry);
   entry.photo=canvas.toDataURL("image/jpeg",.9);
   entry.updatedAt=new Date().toISOString();
   await dbPut(entry);
-  await refreshDetailAfterPhotoChange(entry,"トリミングして保存しました。",categoryValue);
+  await refreshDetailAfterPhotoChange(entry,"トリミングしました。",categoryValue);
  }catch(error){
   $("detailStatus").textContent="トリミングできませんでした。";
- }finally{$("saveCropBtn").disabled=false}
+ }
 }
 async function resizePhoto(file){
  const url=URL.createObjectURL(file);
@@ -678,10 +730,11 @@ $("editBtn").addEventListener("click",()=>{
  $("editBtn").setAttribute("aria-expanded",String(!panel.hidden));
  if(!panel.hidden)$("detailCategory").focus();
 });
+$("undoBtn").addEventListener("click",undoPhoto);
 $("rotateBtn").addEventListener("click",rotatePhoto);
 $("cropBtn").addEventListener("click",startCrop);
-$("saveCropBtn").addEventListener("click",saveCrop);
 $("cancelCropBtn").addEventListener("click",renderDetail);
+$("savePhotoBtn").addEventListener("click",savePhoto);
 $("saveDetail").addEventListener("click",saveDetail);
 $("deleteDetail").addEventListener("click",deleteDetail);
 $("exportBtn").addEventListener("click",exportBackup);
