@@ -23,7 +23,7 @@ button.secondary{background:transparent;color:var(--pink);border:1px solid var(-
 .slot img{width:100%;height:150px;object-fit:contain;border-radius:8px;background:#eee}.slot button{padding:8px 10px;font-size:13px}
 .item{border-top:1px solid var(--line);padding:16px 0}.item:first-of-type{border-top:0}.badge{display:inline-block;border:1px solid var(--pink);color:var(--pink);border-radius:999px;padding:2px 8px;font-size:12px}
 .photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.photo-grid figure{margin:0}.photo-grid img{width:100%;height:180px;object-fit:contain;border-radius:10px;background:#eee}
-.photo-grid figcaption{font-size:12px;color:var(--muted);text-align:center}.file{display:none}#status{min-height:20px}
+.photo-grid figcaption{font-size:12px;color:var(--muted);text-align:center}.file{display:none}#status{min-height:20px}.summary{display:grid;grid-template-columns:96px 1fr;gap:12px;border-top:1px solid var(--line);padding:12px 0}.summary:first-of-type{border-top:0}.summary img{width:96px;height:96px;object-fit:contain;border-radius:10px;background:#eee}.summary h3{margin:0 0 5px;font-size:16px}
 @media(max-width:560px){.grid{grid-template-columns:1fr}.photos{grid-template-columns:1fr}.photo-grid{grid-template-columns:repeat(3,1fr)}.photo-grid img{height:120px}}
 </style></head><body><main>
 <h1>商品メモ</h1>
@@ -39,6 +39,12 @@ button.secondary{background:transparent;color:var(--pink);border:1px solid var(-
 <input class="file" id="cameraInput" type="file" accept="image/*" capture="environment">
 <input class="file" id="libraryInput" type="file" accept="image/*" multiple>
 <div class="photos" id="currentPhotos"></div>
+<div class="grid" style="margin-top:12px">
+<label>キャラクター名<input id="newCharacter" list="characters"></label>
+<label>会社名<input id="newCompany" list="companies"></label>
+<label>商品カテゴリ<input id="newCategory" list="categories" placeholder="アクスタ、のれんなど"></label>
+<label>値段（円）<input id="newPrice" type="number" min="0" step="1" inputmode="numeric"></label>
+</div>
 <div class="actions">
 <button type="button" class="big" id="nextProduct">保存して次へ</button>
 <button type="button" class="secondary" id="clearCurrent">撮り直す</button>
@@ -48,10 +54,19 @@ button.secondary{background:transparent;color:var(--pink);border:1px solid var(-
 <section class="card">
 <h2>あとでラベリング</h2>
 <div class="grid">
-<label>検索<input id="q" type="search" placeholder="会社名・カテゴリ"></label>
+<label>検索<input id="q" type="search" placeholder="キャラクター名・会社名・カテゴリ"></label>
 <label>状態<select id="filterStatus"><option value="">すべて</option><option value="unorganized">未整理</option><option value="organized">整理済み</option></select></label>
 </div>
 <div id="list"><p class="muted">読み込み中です。</p></div>
+</section>
+
+<section class="card">
+<h2>一覧</h2>
+<div class="grid">
+<label>検索<input id="listQ" type="search" placeholder="キャラクター名・会社名・カテゴリ"></label>
+<label>並び順<select id="listSort"><option value="new">新しい順</option><option value="old">古い順</option><option value="priceAsc">値段が安い順</option><option value="priceDesc">値段が高い順</option></select></label>
+</div>
+<div id="summaryList"></div>
 </section>
 
 <section class="card">
@@ -64,7 +79,7 @@ button.secondary{background:transparent;color:var(--pink);border:1px solid var(-
 <input class="file" id="importFile" type="file" accept=".json,application/json">
 </div>
 </section>
-<datalist id="categories"></datalist>
+<datalist id="categories"></datalist><datalist id="characters"></datalist><datalist id="companies"></datalist>
 </main><script>
 "use strict";
 const CATEGORIES=["アクスタ","アクキー","缶バッジ","ステッカー","ハンドタオル","タオル","のれん","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
@@ -83,6 +98,7 @@ function normalize(row){
  const category=CATEGORY_MAP[row.category]||row.category||"";
  return{
   id:row.id||uid(),photos,
+  character:String(row.character||""),
   company:String(row.company||row.maker||""),
   category:String(category),
   price:row.price==null?"":String(row.price),
@@ -128,11 +144,38 @@ function renderCurrent(){
   currentPhotos[button.dataset.remove]="";renderCurrent();
  }));
 }
+function updateHistory(){
+ const values=(field,extra=[])=>[...new Set([...extra,...memos.map(r=>r[field]).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,"ja"));
+ $("characters").innerHTML=values("character").map(v=>`<option value="${esc(v)}"></option>`).join("");
+ $("companies").innerHTML=values("company").map(v=>`<option value="${esc(v)}"></option>`).join("");
+ $("categories").innerHTML=values("category",CATEGORIES).map(v=>`<option value="${esc(v)}"></option>`).join("");
+}
+function renderSummary(){
+ const q=$("listQ").value.trim().toLowerCase(),sort=$("listSort").value;
+ const visible=memos.filter(r=>!q||[r.character,r.company,r.category].some(v=>v.toLowerCase().includes(q)));
+ visible.sort((a,b)=>{
+  if(sort==="old")return String(a.createdAt).localeCompare(String(b.createdAt));
+  if(sort==="priceAsc")return (a.price===""?Infinity:Number(a.price))-(b.price===""?Infinity:Number(b.price));
+  if(sort==="priceDesc")return (b.price===""?-Infinity:Number(b.price))-(a.price===""?-Infinity:Number(a.price));
+  return String(b.createdAt).localeCompare(String(a.createdAt));
+ });
+ $("summaryList").innerHTML=visible.length?visible.map(r=>{
+  const photo=r.photos.front||r.photos.label||r.photos.back;
+  const date=r.createdAt?new Date(r.createdAt).toLocaleDateString("ja-JP"):"";
+  return `<article class="summary">
+   ${photo?`<img src="${photo}" alt="商品写真">`:'<div></div>'}
+   <div><h3>${esc(r.character||"キャラクター名なし")}</h3>
+   <div>${esc(r.company||"会社名なし")}｜${esc(r.category||"カテゴリなし")}</div>
+   <div>${r.price!==""?esc(r.price)+"円":"値段なし"}｜${isOrganized(r)?"整理済み":"未整理"}｜${esc(date)}</div></div>
+  </article>`;
+ }).join(""):'<p class="muted">該当する商品がありません。</p>';
+}
 function render(){
+ updateHistory();renderSummary();
  const q=$("q").value.trim().toLowerCase(),status=$("filterStatus").value;
  const visible=memos.filter(r=>{
   const organized=isOrganized(r);
-  return(!status||(status==="organized")===organized)&&(!q||[r.company,r.category].some(v=>v.toLowerCase().includes(q)));
+  return(!status||(status==="organized")===organized)&&(!q||[r.character,r.company,r.category].some(v=>v.toLowerCase().includes(q)));
  }).sort((a,b)=>{
   const ao=isOrganized(a)?1:0,bo=isOrganized(b)?1:0;
   return ao-bo||String(b.createdAt).localeCompare(String(a.createdAt));
@@ -144,7 +187,8 @@ function render(){
    <span class="badge">${isOrganized(r)?"整理済み":"未整理"}</span> <span class="muted">${esc(date)}</span>
    ${photos?`<div class="photo-grid">${photos}</div>`:'<p class="muted">写真なし</p>'}
    <div class="grid">
-    <label>会社名<input data-field="company" value="${esc(r.company)}"></label>
+    <label>キャラクター名<input data-field="character" list="characters" value="${esc(r.character)}"></label>
+    <label>会社名<input data-field="company" list="companies" value="${esc(r.company)}"></label>
     <label>商品カテゴリ<input data-field="category" list="categories" value="${esc(r.category)}" placeholder="アクスタ、のれんなど"></label>
     <label>値段（円）<input data-field="price" type="number" min="0" step="1" inputmode="numeric" value="${esc(r.price)}"></label>
    </div>
@@ -160,7 +204,6 @@ async function shareOrDownload(file){
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return}catch(e){if(e.name==="AbortError")return}}
  const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-CATEGORIES.forEach(c=>$("categories").insertAdjacentHTML("beforeend",`<option value="${esc(c)}"></option>`));
 $("takePhoto").addEventListener("click",()=>$("cameraInput").click());
 $("choosePhotos").addEventListener("click",()=>$("libraryInput").click());
 $("cameraInput").addEventListener("change",async e=>{
@@ -194,19 +237,22 @@ $("libraryInput").addEventListener("change",async e=>{
  }catch(err){setStatus("写真を読み込めませんでした。")}
  e.target.value="";
 });
-$("clearCurrent").addEventListener("click",()=>{currentPhotos={front:"",back:"",label:""};renderCurrent();setStatus("写真を消しました。")});
+$("clearCurrent").addEventListener("click",()=>{currentPhotos={front:"",back:"",label:""};["newCharacter","newCompany","newCategory","newPrice"].forEach(id=>$(id).value="");renderCurrent();setStatus("入力を消しました。")});
 $("nextProduct").addEventListener("click",async()=>{
- if(!PHOTO_KINDS.some(k=>currentPhotos[k])){setStatus("先に写真を撮るか選んでください。");return}
- const row=normalize({id:uid(),photos:{...currentPhotos},company:"",category:"",price:"",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+ const character=$("newCharacter").value.trim(),company=$("newCompany").value.trim(),category=$("newCategory").value.trim(),price=$("newPrice").value.trim();
+ if(!PHOTO_KINDS.some(k=>currentPhotos[k])&&!character&&!company&&!category&&price===""){setStatus("写真かテキストを入力してください。");return}
+ const row=normalize({id:uid(),photos:{...currentPhotos},character,company,category,price,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
  try{
   await dbPut(row);memos.push(row);
-  currentPhotos={front:"",back:"",label:""};renderCurrent();render();
+  currentPhotos={front:"",back:"",label:""};["newCharacter","newCompany","newCategory","newPrice"].forEach(id=>$(id).value="");renderCurrent();render();
   setStatus("保存しました。次の商品を撮ってください。");
   window.scrollTo({top:0,behavior:"smooth"});
  }catch(err){setStatus("保存できませんでした。")}
 });
 $("q").addEventListener("input",render);
 $("filterStatus").addEventListener("change",render);
+$("listQ").addEventListener("input",renderSummary);
+$("listSort").addEventListener("change",renderSummary);
 $("list").addEventListener("click",async e=>{
  const save=e.target.closest("[data-save]"),del=e.target.closest("[data-delete]");
  if(save){
@@ -227,7 +273,7 @@ $("exportBackup").addEventListener("click",async()=>{
  await shareOrDownload(new File([data],"product-memos-backup.json",{type:"application/json"}));
 });
 $("exportCsv").addEventListener("click",async()=>{
- const lines=[["会社名","商品カテゴリ","値段","状態","登録日"],...memos.map(r=>[r.company,r.category,r.price,isOrganized(r)?"整理済み":"未整理",r.createdAt])];
+ const lines=[["キャラクター名","会社名","商品カテゴリ","値段","状態","登録日"],...memos.map(r=>[r.character,r.company,r.category,r.price,isOrganized(r)?"整理済み":"未整理",r.createdAt])];
  const csv="\ufeff"+lines.map(line=>line.map(csvCell).join(",")).join("\r\n");
  await shareOrDownload(new File([csv],"product-memos.csv",{type:"text/csv"}));
 });
@@ -238,7 +284,7 @@ $("importFile").addEventListener("change",async e=>{
   const parsed=JSON.parse(await file.text());
   const rows=Array.isArray(parsed)?parsed:parsed.memos;
   if(!Array.isArray(rows))throw new Error("format");
-  const imported=rows.map(normalize).filter(r=>PHOTO_KINDS.some(k=>r.photos[k])||r.company||r.category);
+  const imported=rows.map(normalize).filter(r=>PHOTO_KINDS.some(k=>r.photos[k])||r.character||r.company||r.category);
   if(!imported.length)throw new Error("empty");
   for(const row of imported){if(memos.some(r=>r.id===row.id))row.id=uid();await dbPut(row);memos.push(row)}
   setStatus(`${imported.length}件を取り込みました。`);render();
