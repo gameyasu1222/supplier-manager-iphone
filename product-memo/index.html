@@ -333,7 +333,7 @@ function render(){
   if(entry.type==="photo"){
    return`${heading}<button type="button" class="tile" data-id="${esc(entry.id)}" aria-label="写真を開く">
     <img src="${entry.photo}" alt="">
-    <span class="badge">${esc(entry.category||"未分類")}</span>
+    ${entry.category?`<span class="badge">${esc(entry.category)}</span>`:""}
    </button>`;
   }
   return`${heading}<button type="button" class="tile" data-id="${esc(entry.id)}" aria-label="テキストを開く">
