@@ -46,12 +46,12 @@ details{margin-top:28px;border-top:1px solid var(--line);padding-top:16px;color:
 summary{cursor:pointer;color:var(--ink);font-weight:700}
 .backup-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .note{font-size:13px;line-height:1.6}
-.detail{position:fixed;top:0;left:0;z-index:10;width:100vw;max-width:100vw;overflow:hidden;background:#000;color:#fff;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);height:100vh;height:100svh}
+.detail{position:fixed;top:0;left:0;z-index:10;width:100%;max-width:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#000;color:#fff;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;height:100vh;height:100dvh}
 .detail[hidden]{display:none}
-.detail-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+.detail-top{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;min-width:0;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
 .detail-top>button{background:rgba(255,255,255,.16);color:#fff;padding:8px 12px}
-#counter{text-align:center;white-space:nowrap}
-.stage{position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:pan-y}
+#counter{text-align:center;white-space:nowrap;padding-right:62px}
+.stage{position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:none}
 #stageContent{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .stage img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
 .detail-text{width:min(88vw,520px);aspect-ratio:1;background:#eef4ff;color:var(--ink);border-radius:22px;padding:30px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
@@ -66,9 +66,9 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 .detail-fields.photo-only{grid-template-columns:1fr}
 .detail-actions{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:10px}
 #detailStatus{min-height:0;margin-top:4px;color:#d1d5db;font-size:13px;text-align:center}
-.detail-toolbar{display:flex;justify-content:flex-end;gap:6px;min-width:0}
+.detail-toolbar{display:flex;justify-content:center;gap:10px;min-width:0;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:#000}
 .detail-toolbar[hidden]{display:none}
-.icon-btn{flex:0 0 36px;width:36px;height:36px;padding:7px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center}
+.icon-btn{flex:0 0 44px;width:44px;height:44px;padding:9px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center}
 .icon-btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon-btn[hidden]{display:none}
 .crop-actions{display:grid;grid-template-columns:1fr;gap:9px;margin-bottom:10px}
@@ -140,23 +140,11 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 <div class="detail-top">
 <button type="button" id="closeDetail">閉じる</button>
 <div id="counter"></div>
-<div class="detail-toolbar" id="detailToolbar">
-<button type="button" id="undoBtn" class="icon-btn" aria-label="戻す" title="戻す">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
-</button>
-<button type="button" id="rotateBtn" class="icon-btn" aria-label="右に90度回転" title="右に90度回転">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v5h-5"/></svg>
-</button>
-<button type="button" id="cropBtn" class="icon-btn" aria-label="トリミング" title="トリミング">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg>
-</button>
-<button type="button" id="savePhotoBtn" class="icon-btn" aria-label="写真を保存" title="写真を保存">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-</button>
-<button type="button" id="editBtn" class="icon-btn" aria-label="カテゴリなどを編集" aria-expanded="false" title="カテゴリなどを編集">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-</button>
 </div>
+<div class="stage" id="stage">
+<div id="stageContent"></div>
+<button type="button" class="nav prev" id="prevBtn" aria-label="前へ">‹</button>
+<button type="button" class="nav next" id="nextBtn" aria-label="次へ">›</button>
 </div>
 <div class="detail-editor">
 <div class="crop-actions" id="cropActions" hidden>
@@ -175,10 +163,22 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 </div>
 <div id="detailStatus" role="status" aria-live="polite"></div>
 </div>
-<div class="stage" id="stage">
-<div id="stageContent"></div>
-<button type="button" class="nav prev" id="prevBtn" aria-label="前へ">‹</button>
-<button type="button" class="nav next" id="nextBtn" aria-label="次へ">›</button>
+<div class="detail-toolbar" id="detailToolbar">
+<button type="button" id="undoBtn" class="icon-btn" aria-label="戻す" title="戻す">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+</button>
+<button type="button" id="rotateBtn" class="icon-btn" aria-label="右に90度回転" title="右に90度回転">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v5h-5"/></svg>
+</button>
+<button type="button" id="cropBtn" class="icon-btn" aria-label="トリミング" title="トリミング">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M2 6h14a2 2 0 0 1 2 2v14"/></svg>
+</button>
+<button type="button" id="savePhotoBtn" class="icon-btn" aria-label="写真を保存" title="写真を保存">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+</button>
+<button type="button" id="editBtn" class="icon-btn" aria-label="カテゴリなどを編集" aria-expanded="false" title="カテゴリなどを編集">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+</button>
 </div>
 </section>
 
@@ -333,12 +333,30 @@ function render(){
  document.querySelectorAll(".tile[data-id]").forEach(tile=>tile.addEventListener("click",()=>openDetail(tile.dataset.id)));
 }
 function currentEntry(){return visible[currentIndex]||null}
+function fitDetailViewport(){
+ const detail=$("detail");
+ if(detail.hidden)return;
+ const viewport=window.visualViewport;
+ if(viewport){
+  detail.style.width=`${viewport.width}px`;
+  detail.style.height=`${viewport.height}px`;
+  detail.style.left=`${viewport.offsetLeft}px`;
+  detail.style.top=`${viewport.offsetTop}px`;
+ }else{
+  detail.style.width="100%";
+  detail.style.height="100dvh";
+  detail.style.left="0";
+  detail.style.top="0";
+ }
+}
 function openDetail(id){
  currentIndex=visible.findIndex(entry=>entry.id===id);
  if(currentIndex<0)return;
  $("detail").hidden=false;
  document.body.style.overflow="hidden";
+ fitDetailViewport();
  renderDetail();
+ requestAnimationFrame(fitDetailViewport);
 }
 function closeDetail(){
  $("detail").hidden=true;
@@ -768,6 +786,12 @@ document.addEventListener("keydown",event=>{
  if(event.key==="ArrowLeft")move(-1);
  if(event.key==="ArrowRight")move(1);
 });
+window.addEventListener("resize",fitDetailViewport);
+window.addEventListener("orientationchange",()=>setTimeout(fitDetailViewport,100));
+if(window.visualViewport){
+ window.visualViewport.addEventListener("resize",fitDetailViewport);
+ window.visualViewport.addEventListener("scroll",fitDetailViewport);
+}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 load();
