@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#db2777">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="商品メモ">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; worker-src blob: https://cdn.jsdelivr.net; child-src blob:; base-uri 'none'; form-action 'none'">
 <title>商品メモ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -22,7 +22,7 @@ button.secondary{background:transparent;color:var(--pink);border:1px solid var(-
 .item h3{margin:0 0 5px;font-size:17px}.price{font-size:19px;font-weight:700}.meta{white-space:pre-wrap;line-height:1.55;font-size:14px;margin-top:6px}
 .photo{width:100%;max-height:420px;object-fit:contain;border-radius:12px;background:#eee;margin:8px 0}.preview{max-width:220px;max-height:220px;object-fit:contain;border-radius:10px;margin-top:8px}
 a{color:var(--pink)}#status{min-height:20px}.file{display:none}.badge{display:inline-block;border:1px solid var(--pink);color:var(--pink);border-radius:999px;padding:2px 8px;font-size:12px;margin-left:6px}
-@media(max-width:560px){.grid{grid-template-columns:1fr}}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}.slot{border:1px solid var(--line);border-radius:12px;padding:10px}.slot .preview{width:100%;height:130px;max-width:none}.slot button{padding:8px 10px;font-size:13px}.photo-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.photo-grid figure{margin:0}.photo-grid figcaption{font-size:12px;color:var(--muted);text-align:center}@media(max-width:560px){.grid{grid-template-columns:1fr}.photos{grid-template-columns:1fr}}
 </style></head><body><main>
 <h1>商品メモ</h1>
 <p class="muted">町やネットで見つけた商品を、写真付きでこのiPhone内に保存します。定期的にバックアップしてください。</p>
@@ -45,10 +45,9 @@ a{color:var(--pink)}#status{min-height:20px}.file{display:none}.badge{display:in
 <label>OEMできそうか<select id="oem"><option>未検討</option><option>できそう</option><option>要確認</option><option>難しそう</option></select></label>
 <label class="wide">気になった点<textarea id="points" placeholder="素材、形、印刷、仕掛けなど"></textarea></label>
 <label class="wide">メモ<textarea id="notes"></textarea></label>
-<div class="wide"><span style="font-size:13px">写真</span><div class="actions" style="margin-top:6px"><button type="button" class="secondary" id="choosePhoto">写真ライブラリから選ぶ</button><button type="button" class="secondary" id="takePhoto">カメラで撮る</button></div><input class="file" id="photo" type="file" accept="image/*"><input class="file" id="cameraPhoto" type="file" accept="image/*" capture="environment"></div>
+<label class="wide">ラベル読み取り結果<textarea id="labelText" placeholder="ラベル写真から読み取った文字が入ります。修正もできます。"></textarea></label>
+<div class="wide"><span style="font-size:13px">写真</span><div class="photos"><div class="slot"><strong>表</strong><img id="preview-front" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="front">選ぶ</button><button type="button" class="secondary" data-take="front">撮る</button><button type="button" class="danger" data-remove="front" hidden>外す</button></div><input class="file" id="photo-front" type="file" accept="image/*"><input class="file" id="camera-front" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>裏</strong><img id="preview-back" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="back">選ぶ</button><button type="button" class="secondary" data-take="back">撮る</button><button type="button" class="danger" data-remove="back" hidden>外す</button></div><input class="file" id="photo-back" type="file" accept="image/*"><input class="file" id="camera-back" type="file" accept="image/*" capture="environment"></div><div class="slot"><strong>ラベル</strong><img id="preview-label" class="preview" alt="" hidden><div class="actions"><button type="button" class="secondary" data-choose="label">選ぶ</button><button type="button" class="secondary" data-take="label">撮る</button><button type="button" class="danger" data-remove="label" hidden>外す</button></div><input class="file" id="photo-label" type="file" accept="image/*"><input class="file" id="camera-label" type="file" accept="image/*" capture="environment"></div></div><div class="actions"><button type="button" id="readLabel">ラベル文字を読み取る</button></div></div>
 </div>
-<img id="photoPreview" class="preview" alt="" hidden>
-<div class="actions"><button type="button" class="secondary" id="removePhoto" hidden>写真を外す</button></div>
 <div class="actions"><button type="submit">保存</button>
 <button type="button" class="secondary" id="cancelEdit" hidden>編集をやめる</button></div>
 </form></section>
@@ -63,14 +62,19 @@ a{color:var(--pink)}#status{min-height:20px}.file{display:none}.badge{display:in
 </main><script>
 "use strict";
 const CATEGORIES=["アクリルスタンド","アクリルキーホルダー","缶バッジ","ステッカー","タオル","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
-const FIELDS=["name","category","price","place","shop","url","maker","oem","points","notes"];
+const FIELDS=["name","category","price","place","shop","url","maker","oem","points","notes","labelText"];
+const PHOTO_KINDS=["front","back","label"];
+const PHOTO_LABELS={front:"表",back:"裏",label:"ラベル"};
 const $=id=>document.getElementById(id);
-let memos=[],currentPhoto="",photoRemoved=false;
+let memos=[],currentPhotos={front:"",back:"",label:""};
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function safeUrl(v){try{const u=new URL(v);return["http:","https:"].includes(u.protocol)?u.href:""}catch(e){return""}}
 function normalize(row){
- const out={id:row.id||uid(),photo:typeof row.photo==="string"&&row.photo.startsWith("data:image/")?row.photo:"",createdAt:row.createdAt||new Date().toISOString(),updatedAt:row.updatedAt||row.createdAt||new Date().toISOString()};
+ const photos={front:"",back:"",label:""};
+ if(row.photos&&typeof row.photos==="object")PHOTO_KINDS.forEach(k=>{if(typeof row.photos[k]==="string"&&row.photos[k].startsWith("data:image/"))photos[k]=row.photos[k]});
+ if(!photos.front&&typeof row.photo==="string"&&row.photo.startsWith("data:image/"))photos.front=row.photo;
+ const out={id:row.id||uid(),photos,createdAt:row.createdAt||new Date().toISOString(),updatedAt:row.updatedAt||row.createdAt||new Date().toISOString()};
  FIELDS.forEach(f=>out[f]=row[f]==null?"":String(row[f]));
  if(!CATEGORIES.includes(out.category))out.category="その他";
  if(!["未検討","できそう","要確認","難しそう"].includes(out.oem))out.oem="未検討";
@@ -91,17 +95,21 @@ function render(){
   .sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
  $("list").innerHTML=visible.length?visible.map(r=>{
   const url=safeUrl(r.url),name=url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`:esc(r.name);
-  const details=[r.place,r.shop,r.maker,r.points?`気になった点: ${r.points}`:"",r.notes].filter(Boolean).join("\n");
+  const details=[r.place,r.shop,r.maker,r.points?`気になった点: ${r.points}`:"",r.notes,r.labelText?`ラベル: ${r.labelText}`:""].filter(Boolean).join("\n");
+  const photoHtml=PHOTO_KINDS.filter(k=>r.photos[k]).map(k=>`<figure><img class="photo" src="${r.photos[k]}" alt="${esc(r.name)}の${PHOTO_LABELS[k]}"><figcaption>${PHOTO_LABELS[k]}</figcaption></figure>`).join("");
   const date=r.createdAt?new Date(r.createdAt).toLocaleDateString("ja-JP"):"";
-  return `<article class="item"><h3>${name}<span class="badge">${esc(r.oem)}</span></h3><div>${esc(r.category)}${date?`｜${esc(date)}`:""}</div>${r.photo?`<img class="photo" src="${r.photo}" alt="${esc(r.name)}の写真">`:""}${r.price?`<div class="price">${esc(r.price)}円</div>`:""}<div class="meta">${esc(details)}</div><div class="actions"><button type="button" class="secondary" data-edit="${esc(r.id)}">編集</button><button type="button" class="danger" data-delete="${esc(r.id)}">削除</button></div></article>`;
+  return `<article class="item"><h3>${name}<span class="badge">${esc(r.oem)}</span></h3><div>${esc(r.category)}${date?`｜${esc(date)}`:""}</div>${photoHtml?`<div class="photo-grid">${photoHtml}</div>`:""}${r.price?`<div class="price">${esc(r.price)}円</div>`:""}<div class="meta">${esc(details)}</div><div class="actions"><button type="button" class="secondary" data-edit="${esc(r.id)}">編集</button><button type="button" class="danger" data-delete="${esc(r.id)}">削除</button></div></article>`;
  }).join(""):'<p class="muted">該当する登録がありません。</p>';
 }
 function showPreview(){
- if(currentPhoto){$("photoPreview").src=currentPhoto;$("photoPreview").hidden=false;$("removePhoto").hidden=false}
- else{$("photoPreview").removeAttribute("src");$("photoPreview").hidden=true;$("removePhoto").hidden=true}
+ PHOTO_KINDS.forEach(kind=>{
+  const img=$("preview-"+kind),remove=document.querySelector(`[data-remove="${kind}"]`);
+  if(currentPhotos[kind]){img.src=currentPhotos[kind];img.hidden=false;remove.hidden=false}
+  else{img.removeAttribute("src");img.hidden=true;remove.hidden=true}
+ });
 }
-function resetForm(){$("form").reset();$("id").value="";$("category").value=CATEGORIES[0];$("oem").value="未検討";currentPhoto="";photoRemoved=false;showPreview();$("formTitle").textContent="追加";$("cancelEdit").hidden=true}
-function editMemo(id){const row=memos.find(r=>r.id===id);if(!row)return;$("id").value=row.id;FIELDS.forEach(f=>$(f).value=row[f]);currentPhoto=row.photo;photoRemoved=false;showPreview();$("formTitle").textContent="編集";$("cancelEdit").hidden=false;$("formTitle").scrollIntoView({behavior:"smooth"})}
+function resetForm(){$("form").reset();$("id").value="";$("category").value=CATEGORIES[0];$("oem").value="未検討";currentPhotos={front:"",back:"",label:""};showPreview();$("formTitle").textContent="追加";$("cancelEdit").hidden=true}
+function editMemo(id){const row=memos.find(r=>r.id===id);if(!row)return;$("id").value=row.id;FIELDS.forEach(f=>$(f).value=row[f]);currentPhotos={...row.photos};showPreview();$("formTitle").textContent="編集";$("cancelEdit").hidden=false;$("formTitle").scrollIntoView({behavior:"smooth"})}
 async function resizePhoto(file){
  const bitmap=await createImageBitmap(file);
  const max=1200,scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
@@ -118,17 +126,51 @@ async function shareOrDownload(file){
 }
 CATEGORIES.forEach(c=>{$("filterCategory").insertAdjacentHTML("beforeend",`<option value="${esc(c)}">${esc(c)}</option>`);$("category").insertAdjacentHTML("beforeend",`<option value="${esc(c)}">${esc(c)}</option>`)});
 $("q").addEventListener("input",render);$("filterCategory").addEventListener("change",render);$("filterOem").addEventListener("change",render);
-$("choosePhoto").addEventListener("click",()=>$("photo").click());
-$("takePhoto").addEventListener("click",()=>$("cameraPhoto").click());
-async function handlePhoto(e){
+document.querySelectorAll("[data-choose]").forEach(button=>button.addEventListener("click",()=>$("photo-"+button.dataset.choose).click()));
+document.querySelectorAll("[data-take]").forEach(button=>button.addEventListener("click",()=>$("camera-"+button.dataset.take).click()));
+document.querySelectorAll("[data-remove]").forEach(button=>button.addEventListener("click",()=>{
+ const kind=button.dataset.remove;currentPhotos[kind]="";$("photo-"+kind).value="";$("camera-"+kind).value="";showPreview();
+}));
+async function handlePhoto(e,kind){
  const file=e.target.files[0];if(!file)return;
- try{setStatus("写真を読み込んでいます。");currentPhoto=await resizePhoto(file);photoRemoved=false;showPreview();setStatus("写真を選べました。保存を押してください。")}
+ try{setStatus("写真を読み込んでいます。");currentPhotos[kind]=await resizePhoto(file);showPreview();setStatus(PHOTO_LABELS[kind]+"の写真を選べました。保存を押してください。")}
  catch(err){setStatus("写真を読み込めませんでした。別の写真で試してください。")}
  e.target.value="";
 }
-$("photo").addEventListener("change",handlePhoto);
-$("cameraPhoto").addEventListener("change",handlePhoto);
-$("removePhoto").addEventListener("click",()=>{currentPhoto="";photoRemoved=true;$("photo").value="";$("cameraPhoto").value="";showPreview()});
+PHOTO_KINDS.forEach(kind=>{
+ $("photo-"+kind).addEventListener("change",e=>handlePhoto(e,kind));
+ $("camera-"+kind).addEventListener("change",e=>handlePhoto(e,kind));
+});
+let tesseractLoading=null;
+function loadTesseract(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(tesseractLoading)return tesseractLoading;
+ tesseractLoading=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+  script.onload=()=>resolve(window.Tesseract);
+  script.onerror=()=>reject(new Error("load"));
+  document.head.appendChild(script);
+ });
+ return tesseractLoading;
+}
+$("readLabel").addEventListener("click",async()=>{
+ if(!currentPhotos.label){setStatus("先にラベル写真を選ぶか撮ってください。");return}
+ const button=$("readLabel");button.disabled=true;
+ try{
+  setStatus("文字読み取りの準備をしています。初回は少し時間がかかります。");
+  const Tesseract=await loadTesseract();
+  const result=await Tesseract.recognize(currentPhotos.label,"jpn+eng",{
+   logger:message=>{if(message.status==="recognizing text")setStatus(`ラベルを読み取っています ${Math.round(message.progress*100)}%`)}
+  });
+  const text=(result.data.text||"").trim();
+  if(!text)throw new Error("empty");
+  $("labelText").value=text;
+  setStatus("読み取りました。内容を確認して保存してください。");
+ }catch(err){
+  setStatus("読み取れませんでした。明るい場所で、ラベルを大きく写して試してください。");
+ }finally{button.disabled=false}
+});
 $("list").addEventListener("click",async e=>{
  const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");
  if(edit)editMemo(edit.dataset.edit);
@@ -140,7 +182,7 @@ $("list").addEventListener("click",async e=>{
 $("form").addEventListener("submit",async e=>{
  e.preventDefault();
  const existing=memos.find(r=>r.id===$("id").value);
- const row=normalize({id:$("id").value||uid(),photo:photoRemoved?"":currentPhoto,createdAt:existing?existing.createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+ const row=normalize({id:$("id").value||uid(),photos:{...currentPhotos},createdAt:existing?existing.createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
  FIELDS.forEach(f=>row[f]=$(f).value.trim());
  try{
   await dbPut(row);
@@ -154,7 +196,7 @@ $("exportBackup").addEventListener("click",async()=>{
  await shareOrDownload(new File([data],"product-memos-backup.json",{type:"application/json"}));
 });
 $("exportCsv").addEventListener("click",async()=>{
- const headers=["商品名","カテゴリ","価格","見つけた場所","店名・サイト名","URL","メーカー・ブランド","OEMできそうか","気になった点","メモ","登録日"];
+ const headers=["商品名","カテゴリ","価格","見つけた場所","店名・サイト名","URL","メーカー・ブランド","OEMできそうか","気になった点","メモ","ラベル読み取り結果","登録日"];
  const lines=[headers,...memos.map(r=>[...FIELDS.map(f=>r[f]),r.createdAt])];
  const csv="\ufeff"+lines.map(line=>line.map(csvCell).join(",")).join("\r\n");
  await shareOrDownload(new File([csv],"product-memos.csv",{type:"text/csv"}));
