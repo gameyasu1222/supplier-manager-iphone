@@ -45,7 +45,7 @@ a{color:var(--pink)}#status{min-height:20px}.file{display:none}.badge{display:in
 <label>OEMできそうか<select id="oem"><option>未検討</option><option>できそう</option><option>要確認</option><option>難しそう</option></select></label>
 <label class="wide">気になった点<textarea id="points" placeholder="素材、形、印刷、仕掛けなど"></textarea></label>
 <label class="wide">メモ<textarea id="notes"></textarea></label>
-<label class="wide">写真<input id="photo" type="file" accept="image/*"></label>
+<div class="wide"><span style="font-size:13px">写真</span><div class="actions" style="margin-top:6px"><button type="button" class="secondary" id="choosePhoto">写真ライブラリから選ぶ</button><button type="button" class="secondary" id="takePhoto">カメラで撮る</button></div><input class="file" id="photo" type="file" accept="image/*"><input class="file" id="cameraPhoto" type="file" accept="image/*" capture="environment"></div>
 </div>
 <img id="photoPreview" class="preview" alt="" hidden>
 <div class="actions"><button type="button" class="secondary" id="removePhoto" hidden>写真を外す</button></div>
@@ -118,12 +118,17 @@ async function shareOrDownload(file){
 }
 CATEGORIES.forEach(c=>{$("filterCategory").insertAdjacentHTML("beforeend",`<option value="${esc(c)}">${esc(c)}</option>`);$("category").insertAdjacentHTML("beforeend",`<option value="${esc(c)}">${esc(c)}</option>`)});
 $("q").addEventListener("input",render);$("filterCategory").addEventListener("change",render);$("filterOem").addEventListener("change",render);
-$("photo").addEventListener("change",async e=>{
+$("choosePhoto").addEventListener("click",()=>$("photo").click());
+$("takePhoto").addEventListener("click",()=>$("cameraPhoto").click());
+async function handlePhoto(e){
  const file=e.target.files[0];if(!file)return;
  try{setStatus("写真を読み込んでいます。");currentPhoto=await resizePhoto(file);photoRemoved=false;showPreview();setStatus("写真を選べました。保存を押してください。")}
  catch(err){setStatus("写真を読み込めませんでした。別の写真で試してください。")}
-});
-$("removePhoto").addEventListener("click",()=>{currentPhoto="";photoRemoved=true;$("photo").value="";showPreview()});
+ e.target.value="";
+}
+$("photo").addEventListener("change",handlePhoto);
+$("cameraPhoto").addEventListener("change",handlePhoto);
+$("removePhoto").addEventListener("click",()=>{currentPhoto="";photoRemoved=true;$("photo").value="";$("cameraPhoto").value="";showPreview()});
 $("list").addEventListener("click",async e=>{
  const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");
  if(edit)editMemo(edit.dataset.edit);
