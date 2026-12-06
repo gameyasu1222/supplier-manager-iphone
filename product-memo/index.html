@@ -53,7 +53,7 @@ summary{cursor:pointer;color:var(--ink);font-weight:700}
 #counter{text-align:center;white-space:nowrap;padding-right:62px}
 .stage{position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:none}
 #stageContent{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.stage img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none}
+.stage img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block;user-select:none;-webkit-user-drag:none;transform-origin:center center;will-change:transform}
 .detail-text{width:min(88vw,520px);aspect-ratio:1;background:#eef4ff;color:var(--ink);border-radius:22px;padding:30px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
 .detail-text .category{color:var(--accent-dark);font-weight:800;font-size:20px;overflow-wrap:anywhere}
 .detail-text .character{font-size:34px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
@@ -192,6 +192,8 @@ const $=id=>document.getElementById(id);
 const DB_NAME="product-memo-iphone",STORE="memos";
 const PRESET_CATEGORIES=["アクスタ","アクキー","缶バッジ","ステッカー","ハンドタオル","タオル","のれん","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
 let entries=[],visible=[],currentIndex=-1,touchStart=null,cropping=false,cropDrag=null;
+let zoomScale=1,zoomX=0,zoomY=0,pinchState=null,panState=null,suppressSwipe=false,lastTap=null;
+const activePointers=new Map();
 const undoHistory=new Map();
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
@@ -364,10 +366,26 @@ function closeDetail(){
  document.body.style.overflow="";
  currentIndex=-1;
 }
+function detailPhoto(){return document.querySelector("#stageContent img")}
+function applyZoom(){
+ const stage=$("stage"),image=detailPhoto();
+ if(!image)return;
+ zoomScale=Math.max(1,Math.min(5,zoomScale));
+ if(zoomScale<=1.01){zoomScale=1;zoomX=0;zoomY=0}
+ const maxX=stage.clientWidth*(zoomScale-1)/2;
+ const maxY=stage.clientHeight*(zoomScale-1)/2;
+ zoomX=Math.max(-maxX,Math.min(maxX,zoomX));
+ zoomY=Math.max(-maxY,Math.min(maxY,zoomY));
+ image.style.transform=`translate(${zoomX}px,${zoomY}px) scale(${zoomScale})`;
+}
+function resetZoom(){
+ zoomScale=1;zoomX=0;zoomY=0;pinchState=null;panState=null;activePointers.clear();
+}
 function renderDetail(){
  const entry=currentEntry();
  if(!entry){closeDetail();return}
  $("counter").textContent=`${currentIndex+1} / ${visible.length}`;
+ resetZoom();
  $("stageContent").innerHTML=entry.type==="photo"
   ?`<img src="${entry.photo}" alt="登録した写真">`
   :`<div class="detail-text">
@@ -767,6 +785,67 @@ $("importInput").addEventListener("change",async event=>{
  if(event.target.files[0])await importBackup(event.target.files[0]);
  event.target.value="";
 });
+$("stage").addEventListener("pointerdown",event=>{
+ if(cropping||!detailPhoto()||event.target.closest("button"))return;
+ activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+ $("stage").setPointerCapture(event.pointerId);
+ if(activePointers.size===2){
+  const [a,b]=[...activePointers.values()];
+  pinchState={
+   distance:Math.hypot(a.x-b.x,a.y-b.y),
+   midX:(a.x+b.x)/2,midY:(a.y+b.y)/2,
+   scale:zoomScale,x:zoomX,y:zoomY
+  };
+  panState=null;
+  suppressSwipe=true;
+ }else if(activePointers.size===1){
+  panState={x:event.clientX,y:event.clientY,zoomX,zoomY,moved:false};
+ }
+ event.preventDefault();
+});
+$("stage").addEventListener("pointermove",event=>{
+ if(cropping||!activePointers.has(event.pointerId))return;
+ activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+ if(activePointers.size===2&&pinchState){
+  const [a,b]=[...activePointers.values()];
+  const distance=Math.hypot(a.x-b.x,a.y-b.y);
+  zoomScale=pinchState.scale*distance/Math.max(1,pinchState.distance);
+  zoomX=pinchState.x+(a.x+b.x)/2-pinchState.midX;
+  zoomY=pinchState.y+(a.y+b.y)/2-pinchState.midY;
+  applyZoom();
+ }else if(activePointers.size===1&&panState&&zoomScale>1){
+  const dx=event.clientX-panState.x,dy=event.clientY-panState.y;
+  if(Math.abs(dx)>3||Math.abs(dy)>3)panState.moved=true;
+  zoomX=panState.zoomX+dx;
+  zoomY=panState.zoomY+dy;
+  applyZoom();
+ }
+ event.preventDefault();
+});
+const endPointer=event=>{
+ const wasPinching=activePointers.size>=2;
+ const tap=panState&&!panState.moved&&activePointers.size===1;
+ activePointers.delete(event.pointerId);
+ if(activePointers.size<2)pinchState=null;
+ if(activePointers.size===0){
+  if(tap&&event.type==="pointerup"&&detailPhoto()){
+   const now=Date.now();
+   if(lastTap&&now-lastTap.time<320&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<36){
+    zoomScale=zoomScale>1?1:2.5;
+    zoomX=0;zoomY=0;
+    applyZoom();
+    lastTap=null;
+    suppressSwipe=true;
+   }else{
+    lastTap={time:now,x:event.clientX,y:event.clientY};
+   }
+  }
+  panState=null;
+  if(wasPinching)suppressSwipe=true;
+ }
+};
+$("stage").addEventListener("pointerup",endPointer);
+$("stage").addEventListener("pointercancel",endPointer);
 $("stage").addEventListener("touchstart",event=>{
  if(cropping)return;
  const touch=event.changedTouches[0];
@@ -777,6 +856,7 @@ $("stage").addEventListener("touchend",event=>{
  const touch=event.changedTouches[0];
  const dx=touch.clientX-touchStart.x,dy=touch.clientY-touchStart.y;
  touchStart=null;
+ if(suppressSwipe||zoomScale>1){suppressSwipe=false;return}
  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy))move(dx<0?1:-1);
 },{passive:true});
 document.addEventListener("keydown",event=>{
