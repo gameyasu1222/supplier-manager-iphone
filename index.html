@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="仕入れ先管理">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>仕入れ先管理</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#d1d5db;--blue:#2563eb;--red:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#111827;--card:#1f2937;--text:#f9fafb;--muted:#9ca3af;--line:#4b5563}}
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 48px;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif}
+main{max-width:760px;margin:auto}h1{font-size:24px;margin:4px 0}h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:13px;display:block}input,select,textarea{width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);font-size:16px}
+textarea{min-height:72px}.wide{grid-column:1/-1}button{border:0;border-radius:9px;padding:11px 15px;background:var(--blue);color:#fff;font-size:15px;font-weight:600}
+button.secondary{background:transparent;color:var(--blue);border:1px solid var(--blue)}button.danger{background:transparent;color:var(--red);border:1px solid var(--red);padding:7px 10px}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}.item{border-top:1px solid var(--line);padding:14px 0}.item:first-of-type{border-top:0}
+.item h3{margin:0 0 5px;font-size:17px}.price{font-size:20px;font-weight:700}.meta{white-space:pre-wrap;line-height:1.55;font-size:14px;margin-top:6px}
+a{color:var(--blue)}#status{min-height:20px}.file{display:none}@media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>仕入れ先管理</h1>
+<p class="muted">登録データはこのiPhoneのブラウザ内にだけ保存されます。定期的にCSVでバックアップしてください。</p>
+<p id="status" class="muted" role="status"></p>
+<section class="card"><h2>検索</h2><div class="grid">
+<label>キーワード<input id="q" type="search" placeholder="会社名・商品名・メモ"></label>
+<label>カテゴリ<select id="filterCategory"><option value="">すべて</option></select></label>
+</div></section>
+<section class="card"><h2>商品・見積もり一覧</h2><div id="list"></div></section>
+<section class="card"><h2 id="formTitle">追加</h2><form id="form">
+<input type="hidden" id="id"><div class="grid">
+<label>仕入れ先 *<input id="supplier" required></label>
+<label>生産国<input id="country"></label>
+<label class="wide">URL<input id="url" type="url" placeholder="https://"></label>
+<label>メール<input id="email" type="email"></label>
+<label>カテゴリ<select id="category"></select></label>
+<label class="wide">商品 *<input id="product" required></label>
+<label>素材<input id="material"></label><label>サイズ<input id="size"></label>
+<label>印刷方法<input id="printMethod"></label>
+<label>最小ロット<input id="moq" type="number" min="0" inputmode="numeric"></label>
+<label>単価（円）<input id="unitPrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>サンプル代（円）<input id="sampleFee" type="number" min="0" step="0.01" inputmode="decimal"></label>
+<label>納期（日）<input id="leadTime" type="number" min="0" inputmode="numeric"></label>
+<label>入稿形式<input id="dataFormat"></label>
+<label class="wide">メモ<textarea id="notes"></textarea></label>
+</div><div class="actions"><button type="submit">保存</button>
+<button type="button" class="secondary" id="cancelEdit" hidden>編集をやめる</button></div>
+</form></section>
+<section class="card"><h2>バックアップ</h2>
+<p class="muted">CSV書き出しで保存し、CSV取り込みで復元できます。取り込みは現在のデータに追加されます。</p>
+<div class="actions"><button type="button" id="exportCsv">CSVを書き出す</button>
+<button type="button" class="secondary" id="importButton">CSVを取り込む</button>
+<input class="file" id="importFile" type="file" accept=".csv,text/csv"></div></section>
+</main><script>
+"use strict";
+const STORAGE_KEY="supplier-manager-iphone-v1";
+const CATEGORIES=["アクリルスタンド","アクリルキーホルダー","缶バッジ","ステッカー","タオル","トートバッグ","Tシャツ","ぬいぐるみ","クリアファイル","ポストカード","マグカップ","その他"];
+const FIELDS=["supplier","country","url","email","category","product","material","size","printMethod","moq","unitPrice","sampleFee","leadTime","dataFormat","notes"];
+const HEADERS=["仕入れ先","生産国","URL","メール","カテゴリ","商品","素材","サイズ","印刷方法","最小ロット","単価","サンプル代","納期（日）","入稿形式","メモ"];
+const $=id=>document.getElementById(id);
+let rows=load();
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function normalize(row){const out={id:row.id||uid()};FIELDS.forEach(f=>out[f]=row[f]==null?"":String(row[f]));return out}
+function load(){try{const saved=localStorage.getItem(STORAGE_KEY);if(saved===null)return[];const parsed=JSON.parse(saved);return Array.isArray(parsed)?parsed.map(normalize):[]}catch(e){return[]}}
+function save(message){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(rows));$("status").textContent=message||"保存しました。"}catch(e){$("status").textContent="保存できませんでした。CSVでバックアップしてください。"}}
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function safeUrl(value){try{const u=new URL(value);return["http:","https:"].includes(u.protocol)?u.href:""}catch(e){return""}}
+function numberOrInfinity(value){const n=Number(value);return value!==""&&Number.isFinite(n)?n:Infinity}
+function render(){
+ const q=$("q").value.trim().toLowerCase(),cat=$("filterCategory").value;
+ const visible=rows.filter(r=>(!cat||r.category===cat)&&(!q||FIELDS.some(f=>r[f].toLowerCase().includes(q))))
+  .sort((a,b)=>a.category.localeCompare(b.category,"ja")||numberOrInfinity(a.unitPrice)-numberOrInfinity(b.unitPrice));
+ $("list").innerHTML=visible.length?visible.map(r=>{
+  const url=safeUrl(r.url),supplier=url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(r.supplier)}</a>`:esc(r.supplier);
+  const details=[r.country,r.material,r.size,r.printMethod,r.moq?`最小ロット ${r.moq}`:"",r.sampleFee?`サンプル代 ${r.sampleFee}円`:"",r.leadTime?`納期 ${r.leadTime}日`:"",r.dataFormat,r.email,r.notes].filter(Boolean).join("\n");
+  return `<article class="item"><h3>${supplier}</h3><div>${esc(r.category)}｜${esc(r.product)}</div>${r.unitPrice?`<div class="price">${esc(r.unitPrice)}円</div>`:""}<div class="meta">${esc(details)}</div><div class="actions"><button type="button" class="secondary" data-edit="${esc(r.id)}">編集</button><button type="button" class="danger" data-delete="${esc(r.id)}">削除</button></div></article>`;
+ }).join(""):'<p class="muted">該当する登録がありません。</p>';
+}
+function resetForm(){$("form").reset();$("id").value="";$("category").value=CATEGORIES[0];$("formTitle").textContent="追加";$("cancelEdit").hidden=true}
+function editRow(id){const row=rows.find(r=>r.id===id);if(!row)return;$("id").value=row.id;FIELDS.forEach(f=>$(f).value=row[f]);if(!CATEGORIES.includes(row.category))$("category").value="その他";$("formTitle").textContent="編集";$("cancelEdit").hidden=false;$("formTitle").scrollIntoView({behavior:"smooth"})}
+function csvCell(value){const s=String(value??"");return/[",\r\n]/.test(s)?'"'+s.replaceAll('"','""')+'"':s}
+function toCsv(){return"\ufeff"+[HEADERS,...rows.map(r=>FIELDS.map(f=>r[f]))].map(line=>line.map(csvCell).join(",")).join("\r\n")}
+function parseCsv(text){
+ const out=[];let row=[],cell="",quoted=false;text=text.replace(/^\ufeff/,"");
+ for(let i=0;i<text.length;i++){const c=text[i],next=text[i+1];
+  if(quoted){if(c==='"'&&next==='"'){cell+='"';i++}else if(c==='"')quoted=false;else cell+=c}
+  else if(c==='"')quoted=true;
+  else if(c===","){row.push(cell);cell=""}
+  else if(c==="\n"||c==="\r"){if(c==="\r"&&next==="\n")i++;row.push(cell);cell="";if(row.some(v=>v.trim()!==""))out.push(row);row=[]}
+  else cell+=c;
+ }
+ row.push(cell);if(row.some(v=>v.trim()!==""))out.push(row);return out;
+}
+CATEGORIES.forEach(c=>{$("filterCategory").insertAdjacentHTML("beforeend",`<option value="${esc(c)}">${esc(c)}</option>`);$("category").insertAdjacentHTML("beforeend",`<option value="${esc(c)}">${esc(c)}</option>`)});
+$("q").addEventListener("input",render);$("filterCategory").addEventListener("change",render);
+$("list").addEventListener("click",e=>{const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");if(edit)editRow(edit.dataset.edit);if(del&&confirm("削除しますか？")){rows=rows.filter(r=>r.id!==del.dataset.delete);save("削除しました。");render()}});
+$("form").addEventListener("submit",e=>{e.preventDefault();const row={id:$("id").value||uid()};FIELDS.forEach(f=>row[f]=$(f).value.trim());const index=rows.findIndex(r=>r.id===row.id);if(index>=0)rows[index]=row;else rows.push(row);save("保存しました。");resetForm();render()});
+$("cancelEdit").addEventListener("click",resetForm);
+$("exportCsv").addEventListener("click",async()=>{
+ const file=new File([toCsv()],"suppliers.csv",{type:"text/csv"});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:"仕入れ先データ"});return}catch(e){if(e.name==="AbortError")return}}
+ const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+$("importButton").addEventListener("click",()=>$("importFile").click());
+$("importFile").addEventListener("change",async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  const table=parseCsv(await file.text());if(table.length<2)throw new Error("empty");
+  const header=table[0].map(v=>v.trim()),indexes=HEADERS.map(h=>header.indexOf(h));
+  if(indexes[0]<0||indexes[5]<0)throw new Error("header");
+  const imported=table.slice(1).map(values=>{const row={};FIELDS.forEach((f,i)=>row[f]=indexes[i]>=0?(values[indexes[i]]||"").trim():"");return normalize(row)}).filter(r=>r.supplier&&r.product);
+  if(!imported.length)throw new Error("rows");
+  rows.push(...imported);save(`${imported.length}件を取り込みました。`);render();
+ }catch(err){$("status").textContent="CSVを取り込めませんでした。列名を確認してください。"}
+ e.target.value="";
+});
+resetForm();render();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
